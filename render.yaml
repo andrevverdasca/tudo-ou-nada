@@ -1,9 +1,19 @@
+databases:
+  - name: tudo-ou-nada-db
+    databaseName: tudo_ou_nada_db
+    user: tudo_ou_nada_db_user
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    ipAllowList: []
+
 services:
   - type: web
     name: tudo-ou-nada
     runtime: node
     region: frankfurt
     plan: free
+    branch: main
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
@@ -11,4 +21,6 @@ services:
       - key: SECRET
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: tudo-ou-nada-db
+          property: connectionString
