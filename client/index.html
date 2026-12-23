@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tudo ou Nada</title>
+<meta name="description" content="Aposta nos amigos, joga minijogos em cima da mesa e vende o nariz se for preciso. Até 12 jogadores no browser.">
+<link rel="icon" href="icone.svg"><link rel="preload" href="titulo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="veu"></div><div id="cego"></div><div id="luneta"></div><div id="mira"></div>
+<div id="hud" hidden>
+  <div id="fase" class="tira"></div>
+  <div id="topo"></div>
+  <div id="bolsa"><span class="moeda"></span><b id="saldo">0</b><small id="preso"></small></div>
+  <div id="vidas"></div>
+  <div id="ajuda"></div>
+  <div id="dica"></div>
+  <div id="grande"></div>
+  <div id="feed"></div>
+  <div id="chat"><div id="msgs"></div><input id="cin" maxlength="120" placeholder="Escreve e carrega Enter" autocomplete="off"></div>
+</div>
+<section id="aposta" class="painel" hidden></section>
+<section id="resultado" class="painel" hidden></section>
+<section id="loja" class="painel" hidden></section>
+<section id="placar" class="painel" hidden></section>
+<section id="menu" class="painel" hidden></section>
+<section id="inicio" hidden></section>
+<div id="carrega"><div><h1>Tudo<i>ou</i>Nada</h1><p>A montar a praça...</p></div></div>
+<div id="aviso" role="status"></div>
+<script type="module" src="jogo.js"></script>
+</body>
+</html>

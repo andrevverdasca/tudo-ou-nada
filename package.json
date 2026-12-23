@@ -1,0 +1,24 @@
+{
+  "name": "tudo-ou-nada",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Party game 3D de apostas e minijogos para jogar com amigos no browser",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server/index.js",
+    "dev": "node build.js && node server/index.js",
+    "test": "node test/sim.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}
