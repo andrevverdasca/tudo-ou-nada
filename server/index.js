@@ -11,6 +11,7 @@ const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publi
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const srv = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }
+  if (u.includes('\0')) { r.writeHead(400).end(); return; }
   if (u === '/healthz') { r.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
   if (u === '/') u = '/index.html';
   const f = path.join(PUB, path.normalize(u)); if (!f.startsWith(PUB + path.sep)) { r.writeHead(403).end(); return; }
@@ -33,9 +34,10 @@ wss.on('connection', (ws) => {
       if (m.t === 'login') {
         if (ws.busy) return; ws.busy = true; let r; try { r = m.tok ? await loginToken(m.tok, m.bk) : await login(m.name, m.pin, m.bk, m.modo); } finally { ws.busy = false; }
         if (r.err) return send({ t: 'erro', m: r.err, login: 1, tok: m.tok ? 1 : 0 });
+        if (ws.room && ws.prof !== r.p) { ws.room.quit(ws); ws.room = null; }
         ws.prof = r.p; return send({ t: 'entrou', tok: tokenOf(r.p), name: r.p.name, novo: !!r.novo, money: r.p.money, eq: r.p.eq, parts: r.p.parts });
       }
-      if (!ws.prof) return;
+      if (!ws.prof) { if (m.t === 'criar' || m.t === 'entrar') send({ t: 'erro', m: 'A ligação foi renovada. Tenta outra vez.' }); return; }
       if (m.t === 'criar' || m.t === 'entrar') {
         let rm; if (m.t === 'criar') { if (rooms.size >= 60) return send({ t: 'erro', m: 'Há salas a mais. Tenta daqui a pouco.' }); const c = newCode(); rm = new Room(c); rooms.set(c, rm); } else rm = rooms.get(String(m.code || '').toUpperCase().trim());
         if (!rm) return send({ t: 'erro', m: 'Essa sala não existe ou já fechou.', sala: 1 });
@@ -44,7 +46,7 @@ wss.on('connection', (ws) => {
       }
       if (m.t === 'sair') { ws.room?.quit(ws); ws.room = null; return send({ t: 'saiste' }); }
       ws.room?.msg(ws, m);
-    } catch (e) { console.error('msg', m.t, e); }
+    } catch (e) { console.error('msg', m.t, e); if (m.t === 'login') send({ t: 'erro', m: 'Falha ao ler o perfil. Tenta outra vez.' }); }
   });
   ws.on('close', () => { ws.room?.leave(ws); ws.room = null; });
 });

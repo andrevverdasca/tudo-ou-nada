@@ -20,7 +20,7 @@ export class Game {
     }));
     L.init?.call(this);
   }
-  place(p, s) { const b = p.body; Object.assign(b, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, coy: 0, jb: 0, jh: false }); b.ep = ((b.ep || 0) + 1) % 100; p.inp.y = s.yaw; p.inp.p = 0; this.ev('tp', p.idx, r2(s.yaw)); }
+  place(p, s) { const b = p.body; Object.assign(b, { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, coy: 0, jb: 0, jh: false }); b.ep = ((b.ep || 0) + 1) % 100; p.inp = { ...p.inp, b: 0, y: s.yaw, p: 0 }; if (p.queue) p.queue.length = 0; this.ev('tp', p.idx, r2(s.yaw)); }
   ev(...a) { this.room.ev(a); }
   spawn(type, o) { const e = { id: this.eid++, type, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.5, a: 0, born: this.t, ...o }; this.ents.set(e.id, e); return e; }
   del(e) { if (this.ents.delete(e.id)) this.gone.push(e.id); }
@@ -28,11 +28,11 @@ export class Game {
   foes(p) { return this.ps.filter((q) => q.side !== p.side && q.alive && !q.dead); }
   near(p, list) { let b = null, d = 1e9; for (const q of list) { const k = dist(p.body, q.body || q); if (k < d) { d = k; b = q; } } return b && { q: b, d }; }
   add(p, n = 1) { this.score[p.side] += n; p.pts += n; this.dirty = true; if (this.score[p.side] >= this.goal) this.finish(p.side); }
-  finish(side) { if (this.done === null) { this.done = side; this.endT = this.t + 1.3; } }
+  finish(side) { if (this.done === null) { this.done = side; this.endT = this.t + 1.3; if (this.def.kind !== 'elim') { this.S.fr = 1e9; this.dirty = true; } } }
   out(p, why) {
     if (!p.alive || this.done !== null && this.def.kind !== 'elim') return;
     p.alive = false; p.outT = this.t; const b = p.body; this.ev('out', p.idx, r2(b.x), r2(b.y), r2(b.z), why);
-    if (this.S.h === p.idx) this.S.h = -1;
+    if (this.S.h === p.idx) { if (this.L.drop) this.L.drop.call(this, p, 0, 4, 0); else this.S.h = -1; }
     this.dirty = true;
   }
   knock(q, dx, dz, pow, up = 4.4, stun = 0.85) { if (q.slip > this.t) return; const b = q.body, k = b.mod.kb; b.vx = dx * pow * k; b.vz = dz * pow * k; b.vy = up; b.gr = false; b.stun = Math.max(b.stun, stun); this.L.onKnock?.call(this, q); }
@@ -286,8 +286,8 @@ const LOGIC = {
     bot(p, b) { const S = this.S; if (S.on) { const a = Math.atan2(b.x, b.z) + 0.5; return go(p, Math.sin(a) * 11, Math.cos(a) * 11); } if (p.bs.rd !== S.tc) { p.bs.rd = S.tc; p.bs.go = this.t + rnd(0.25, 0.8); } if (this.t < p.bs.go) return; let best = null, bd = 1e9; for (const c of S.ch) { const occ = this.live().some((q) => q !== p && Math.hypot(q.body.x - c[0], q.body.z - c[1]) < 0.9), d = Math.hypot(b.x - c[0], b.z - c[1]) + (occ ? 7 : 0); if (d < bd) { bd = d; best = c; } } if (best) { const n = this.near(p, this.live().filter((q) => q !== p && q.side !== p.side)); if (n && n.d < 1.7 && Math.random() < 0.3) { p.inp.y = Math.atan2(n.q.body.x - b.x, n.q.body.z - b.z); act(p); } else go(p, best[0], best[1], 0.25); } },
   },
   ppt: {
-    init() { this.S.tc = 5.5; this.S.rv = null; this.S.rd = 1; this.goal = 2; },
-    choose(p, v) { if (this.S.rv || !(v >= 0 && v < 3)) return; p.pick = v; this.ev('escolheu', p.idx); },
+    init() { this.S.tc = 5.5; this.S.rv = null; this.S.rd = 1; this.goal = 2; for (const p of this.ps) p.pick = undefined; },
+    choose(p, v) { if (this.S.rv || ![0, 1, 2].includes(v)) return; p.pick = v; this.ev('escolheu', p.idx); },
     tick(t) { const S = this.S, [a, b] = this.ps; if (!S.rv) { for (const p of this.ps) if (p.bot && p.pick === undefined && t > S.tc - 3.5 + p.idx * 0.1) { p.pick = ri(3); this.ev('escolheu', p.idx); } if (t > S.tc || (a.pick !== undefined && b.pick !== undefined && t > S.tc - 4)) { const x = a.pick ?? ri(3), y = b.pick ?? ri(3); S.rv = [x, y]; this.nx = t + 3.2; const w = (3 + x - y) % 3; this.pw = w; this.wt = t + 1.4; this.dirty = true; } } else { if (this.pw !== undefined && t > this.wt) { if (this.pw === 1) this.add(a); if (this.pw === 2) this.add(b); this.ev('ronda', this.pw === 0 ? -1 : this.pw - 1); this.pw = undefined; } if (t > this.nx) { S.rv = null; S.rd++; S.tc = r2(t + 5); a.pick = b.pick = undefined; this.dirty = true; } } },
   },
   moeda: { init() { this.S.r = -1; }, tick(t) { if (this.S.r < 0 && t > 1.6) { this.S.r = ri(2); this.S.t0 = r2(t); this.dirty = true; this.ev('atira'); } else if (this.S.r >= 0 && t > this.S.t0 + 3.4) { this.score[this.S.r] = 1; this.dirty = true; this.finish(this.S.r); } } },

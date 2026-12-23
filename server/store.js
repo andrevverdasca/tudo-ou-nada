@@ -32,8 +32,8 @@ async function doFlush() {
   if (!dirty.size) return;
   const ks = [...dirty]; dirty.clear();
   if (pool) {
-    for (const k of ks) {
-      try { await pool.query('insert into perfis(k,d,em) values($1,$2,now()) on conflict(k) do update set d=$2, em=now()', [k, JSON.stringify(mem.get(k))]); } catch (e) { dirty.add(k); throw e; }
+    for (let i = 0; i < ks.length; i++) {
+      try { await pool.query('insert into perfis(k,d,em) values($1,$2,now()) on conflict(k) do update set d=$2, em=now()', [ks[i], JSON.stringify(mem.get(ks[i]))]); } catch (e) { for (const k of ks.slice(i)) dirty.add(k); throw e; }
     }
   } else {
     fs.mkdirSync(FILE.replace(/[^/]*$/, '') || '.', { recursive: true });

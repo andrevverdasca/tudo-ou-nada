@@ -69,7 +69,7 @@ export function stepBody(b, btn, yaw, env, dt = DT) {
   if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
   b.yaw = yaw;
   let ix = 0, iz = 0;
-  const free = b.stun <= 0 && !env.frozen && !b.lock;
+  const free = b.stun <= 0 && !env.frozen && !env.lock;
   if (free) {
     const f = (btn & BTN.F ? 1 : 0) - (btn & BTN.B ? 1 : 0), r = (btn & BTN.R ? 1 : 0) - (btn & BTN.L ? 1 : 0);
     if (f || r) {
@@ -133,6 +133,7 @@ export function stepBody(b, btn, yaw, env, dt = DT) {
     }
   }
   if (env.top && b.y > env.top) { b.y = env.top; if (b.vy > 0) b.vy = 0; }
+  if (env.wall) { const X = env.wall[0] - b.r, Z = env.wall[1] - b.r; if (Math.abs(b.x) > X) { b.x = Math.sign(b.x) * X; b.vx = 0; } if (Math.abs(b.z) > Z) { b.z = Math.sign(b.z) * Z; b.vz = 0; } }
   if (env.R) {
     const d = Math.hypot(b.x, b.z), lim = env.R - b.r;
     if (d > lim && b.y < (env.rimH ?? 99) && b.y > -0.6) {
@@ -187,6 +188,7 @@ export function stepBall(o, env, dt = DT, rest = 0.62, fric = 0.5) {
     const k = Math.exp(-fric * dt); o.vx *= k; o.vz *= k;
     o.gr = true;
   } else o.gr = false;
+  if (env.wall) { const X = env.wall[0] - o.r, Z = env.wall[1] - o.r; if (Math.abs(o.x) > X) { o.x = Math.sign(o.x) * X; if (o.vx * o.x > 0) o.vx *= -rest; } if (Math.abs(o.z) > Z) { o.z = Math.sign(o.z) * Z; if (o.vz * o.z > 0) o.vz *= -rest; } }
   if (env.R) {
     const d = Math.hypot(o.x, o.z), lim = env.R - o.r;
     if (d > lim && o.y > -0.5 && o.y < (env.rimH ?? 99)) {

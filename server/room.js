@@ -33,12 +33,14 @@ export class Room {
     this.say(null, p.prof.name + ' chegou à mesa');
     return p;
   }
-  mk(prof, bot) { const idx = this.slot(); const p = { idx, prof, bot, on: true, ws: null, body: newBody(), inp: { b: 0, y: 0, p: 0, s: 0 }, queue: [], ack: 0, starve: 0, bet: null, rb: null, plays: Math.min(...this.pl.map((q) => q.plays), 99) % 99, ready: false, pcd: 0, bs: {} }; this.mods(p); return p; }
+  mk(prof, bot) { const idx = this.slot(); const p = { idx, prof, bot, on: true, ws: null, body: newBody(), inp: { b: 0, y: 0, p: 0, s: 0 }, queue: [], ack: 0, starve: 0, bet: null, rb: this.phase === 'roleta' ? { v: 0, p: 0, z: 0 } : null, plays: Math.min(...this.pl.map((q) => q.plays), 99) % 99, ready: false, pcd: 0, bs: {} }; this.mods(p); return p; }
   mods(p) { const m = modsOf(p.prof.parts); m.push2 = m.push; p.body.mod = m; }
   addBot() { if (this.pl.length >= MAX) return; const name = BOT_NAMES.find((n) => !this.pl.some((p) => p.prof.name === n)) || 'Bot'; const eq = { col: pick(bySlot('col')).k }; for (const s of ['hat', 'face', 'hair', 'top', 'shoes', 'back', 'pat']) if (Math.random() < 0.45) eq[s] = pick(bySlot(s)).k; const p = this.mk({ k: 'bot:' + name, name, money: 200 + ri(20) * 20, items: [], eq, parts: {}, st: { vit: 0, jogos: 0 } }, true); this.pl.push(p); this.seat(p); }
   remove(p) { const i = this.pl.indexOf(p); if (i < 0) return; if (this.game && p.alive && this.game.ps.includes(p) && this.phase === 'jogo') this.game.out(p, 'saiu'); this.pl.splice(i, 1); this.last.delete(p.idx); this.ev(['saiu', p.idx]); this.fixHost(); this.players(); }
   leave(ws) { const p = this.pl.find((q) => q.ws === ws); if (!p) return; p.on = false; p.ws = null; p.offAt = this.now; p.inp = { ...p.inp, b: 0 }; save(p.prof); this.fixHost(); this.players(); }
-  quit(ws) { const p = this.pl.find((q) => q.ws === ws); if (p) { p.ws = null; if (this.phase === 'jogo' && this.game.ps.includes(p)) { p.on = false; p.offAt = this.now - 80000; } else this.remove(p); } }
+  // quem sai com dinheiro em jogo fica como ausente até as contas serem feitas
+  deve(p) { return ((this.phase === 'jogo') && !!(p.bet || this.game?.ps.includes(p))) || (this.phase === 'gira' && p.rb && p.rb.v + p.rb.p + p.rb.z > 0); }
+  quit(ws) { const p = this.pl.find((q) => q.ws === ws); if (!p) return; p.ws = null; if (this.deve(p)) { p.on = false; p.offAt = this.now - 80000; p.inp = { ...p.inp, b: 0 }; this.fixHost(); this.players(); } else this.remove(p); }
   fixHost() { const h = this.humans(); if (!h.includes(this.host)) this.host = h[0] || null; }
   seat(p) { const n = Math.max(this.pl.length, 1), i = Math.max(0, this.pl.indexOf(p)), s = seatOf(i, n), b = p.body; Object.assign(b, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, arena: false, r: 0.42, h: 1.7, lock: false, gm: 1, ep: ((b.ep || 0) + 1) % 100 }); p.inp.y = s.yaw; p.queue.length = 0; this.ev(['tp', p.idx, R(s.yaw * 100) / 100]); }
   players() { this.all({ t: 'js', j: this.pl.map((p) => ({ i: p.idx, n: p.prof.name, eq: p.prof.eq, pt: p.prof.parts, m: p.prof.money, b: p.bot ? 1 : 0, h: p === this.host ? 1 : 0, on: p.on ? 1 : 0, v: p.prof.st.vit, r: p.ready ? 1 : 0, bet: p.bet ? 1 : 0 })), cfg: this.cfg }); }
@@ -47,7 +49,9 @@ export class Room {
   phaseMsg() {
     const o = { t: 'fase', f: this.phase, u: Math.round(this.until), r: this.round, now: this.now };
     if (this.pending && (this.phase === 'aposta')) o.g = this.pubGame(this.pending);
-    if (this.game && (this.phase === 'jogo' || this.phase === 'fim')) { o.g = this.pubGame(this.game); o.g.t0 = Math.round(this.now - this.game.t * 1000); o.g.S = this.game.S; o.g.sc = this.game.score; }
+    if (this.game && (this.phase === 'jogo' || this.phase === 'fim')) { o.g = this.pubGame(this.game); o.g.t0 = Math.round(this.now - this.game.t * 1000); o.g.S = this.game.S; o.g.sc = this.game.score; o.g.out = this.game.ps.filter((p) => !p.alive).map((p) => p.idx); }
+    if (this.phase === 'aposta' || this.phase === 'jogo') o.bets = this.pl.filter((p) => p.bet).map((p) => [p.idx, p.bet.on, p.bet.amt]);
+    if (this.phase === 'roleta' || this.phase === 'gira') o.rbs = this.pl.filter((p) => p.rb).map((p) => [p.idx, p.rb]);
     if (this.phase === 'fim' || this.phase === 'fimroleta') o.res = this.res;
     if (this.phase === 'gira' || this.phase === 'fimroleta') o.n = this.num;
     o.rn = this.cfg.roleta - (this.round % this.cfg.roleta);
@@ -110,9 +114,9 @@ export class Room {
   }
 
   takeInputs(p) {
-    const q = p.queue; if (!q.length) { if (++p.starve > 8) return [{ ...p.inp, b: 0 }]; return []; }
+    const q = p.queue; p.cred = Math.min(10, (p.cred ?? 10) + 1.05); if (!q.length) { if (++p.starve > 8) return [{ ...p.inp, b: 0 }]; return []; }
     p.starve = 0; while (q.length > 8) { const o = q.shift(); q[0].b |= o.b & (BTN.ACT | BTN.JUMP); }
-    const o = q.splice(0, q.length > 2 ? 2 : 1); p.ack = o[o.length - 1].s; return o;
+    const n = Math.min(q.length > 2 ? 2 : 1, Math.floor(p.cred)); if (n < 1) return []; p.cred -= n; const o = q.splice(0, n); p.ack = o[o.length - 1].s; return o;
   }
   doPush(p, list, k, reach, cb) {
     const b = p.body, y = p.inp.y, dx = Math.sin(y), dz = Math.cos(y), hit = []; b.face = y;
@@ -123,7 +127,7 @@ export class Room {
     this.now = Date.now() - this.t0; this.tickN++;
     const now = this.now, w = [];
     for (const p of [...this.pl]) {
-      if (!p.on && !p.bot && now - p.offAt > 75000 && !(this.game && this.game.ps.includes(p))) { this.remove(p); continue; }
+      if (!p.on && !p.bot && now - p.offAt > 75000 && !(this.game && this.game.ps.includes(p)) && !this.deve(p)) { this.remove(p); continue; }
       const b = p.body; if (b.arena) continue; w.push(p);
       let ins; if (p.bot) { this.botWorld(p); ins = [p.inp]; } else ins = this.takeInputs(p);
       for (const inp of ins) {
@@ -146,7 +150,7 @@ export class Room {
     if (this.tickN % 2 === 0) this.snap();
   }
   machine(now) {
-    const hs = this.humans(); if (!hs.length) { this.emptyAt ||= now; return; }
+    const hs = this.humans(); if (!hs.length) { this.emptyAt ||= now; if (this.phase !== 'gira' && this.phase !== 'fim') return; }
     const f = this.phase, skip = hs.length && hs.every((p) => p.ready);
     if (f === 'aposta') for (const p of this.pl) if (p.bot && p.bs.betAt && now > p.bs.betAt) { p.bs.betAt = 0; const m = p.prof.money, a = Math.random() < 0.08 ? m : Math.min(m, 10 * (1 + ri(8))); if (a > 0) { const me = this.pending.sides.findIndex((s) => s.ps.includes(p)); p.bet = { on: me >= 0 ? me : ri(this.pending.sides.length), amt: a }; this.betEv(p); } }
     if (f === 'roleta') for (const p of this.pl) if (p.bot && p.bs.betAt && now > p.bs.betAt && p.rb) { p.bs.betAt = 0; const a = Math.min(p.prof.money, 10 * (1 + ri(10))), k = pick(['v', 'p', 'v', 'p', 'z']); if (a > 0) { p.rb[k] = k === 'z' ? Math.min(10, a) : a; this.all({ t: 'rb', i: p.idx, rb: p.rb }); } }

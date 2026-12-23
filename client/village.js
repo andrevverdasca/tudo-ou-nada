@@ -54,8 +54,8 @@ export function buildVillage(scene, q) {
   b.pre = null; const lampPos = [];
   for (const l of LAMPS) { b.add(g.cyl(0.07, 0.11, 4.2, 10), 0x2f4a40, l.x, 2.1, l.z).add(g.sph(0.18, 10, 8), 0x2f4a40, l.x, 0.12, l.z).add(g.sph(0.27, 14, 10), 0xffe9b0, l.x, 4.4, l.z, 0, 0, 0, 1, 1, 1, 'glow').add(g.cone(0.33, 0.25), 0x2f4a40, l.x, 4.72, l.z); lampPos.push(new V.Vector3(l.x, 4.15, l.z)); }
   // bandeirolas de festa popular
-  const F = [0xe2433b, 0xf4c32c, 0x3a7be0, 0x43b04d, 0xf28a2a, 0xf07bb0]; const flag = (x, y, z, yaw, c) => b.add(g.cone(0.24, 0.42, 3), c, x, y - 0.22, z, PI, yaw, 0, 1, 1, 0.1);
-  const line = (p, q, sag, n) => { const u = (t) => new V.Vector3().lerpVectors(p, q, t).add(new V.Vector3(0, -sag * 4 * t * (1 - t), 0)); for (let i = 0; i < n; i++) { const a = u(i / n), c = u((i + 1) / n), m = a.clone().add(c).multiplyScalar(0.5), d = c.clone().sub(a), yw = Math.atan2(d.x, d.z); b.seg(a, c, 0.014, 0xfff4dc, 'felt', 4); flag(m.x, m.y, m.z, yw + PI / 2, F[i % 6]); } };
+  const F = [0xe2433b, 0xf4c32c, 0x3a7be0, 0x43b04d, 0xf28a2a, 0xf07bb0]; const bf = new B(), flag = (x, y, z, yaw, c) => bf.add(g.cone(0.24, 0.42, 3), c, x, y - 0.22, z, PI, yaw, 0, 1, 1, 0.1);
+  const line = (p, q, sag, n) => { const u = (t) => new V.Vector3().lerpVectors(p, q, t).add(new V.Vector3(0, -sag * 4 * t * (1 - t), 0)); for (let i = 0; i < n; i++) { const a = u(i / n), c = u((i + 1) / n), m = a.clone().add(c).multiplyScalar(0.5), d = c.clone().sub(a), yw = Math.atan2(d.x, d.z); bf.seg(a, c, 0.014, 0xfff4dc, 'felt', 4); flag(m.x, m.y, m.z, yw + PI / 2, F[i % 6]); } };
   for (let i = 0; i < 10; i++) { line(lampPos[i], lampPos[(i + 1) % 10], 0.7, 14); if (i < 5) line(lampPos[i], lampPos[i + 5], -2.6, 40); }
   // trampolins, caixas de parkour, balizas
   for (const p of PADS) { b.add(g.cyl(1.5, 1.35, 0.42, 26), 0x3a7be0, p.x, 0.21, p.z).add(g.tor(1.45, 0.14, 8, 30), 0xf4c32c, p.x, 0.46, p.z, PI / 2).add(g.cyl(1.32, 1.32, 0.04, 26), 0x2a2a34, p.x, 0.47, p.z); }
@@ -64,7 +64,7 @@ export function buildVillage(scene, q) {
   b.add(g.box(22, 0.02, 0.14), 0xffffff, 0, 0.0, 34, 0, 0, 0, 1, 1, 1, 'plain').add(g.box(0.14, 0.02, 8), 0xffffff, 0, 0.0, 38, 0, 0, 0, 1, 1, 1, 'plain').add(g.tor(1.6, 0.06, 4, 30), 0xffffff, 0, -0.02, 38, PI / 2, 0, 0, 1, 1, 1, 'plain');
   // muro baixo à volta
   for (let i = 0; i < 60; i++) { const a = (i / 60) * PI * 2, r = WORLD_R + 0.8; b.add(g.box(4.95, 1.1, 0.6), 0xfbf6ea, Math.sin(a) * r, 0.55, Math.cos(a) * r, 0, a).add(g.box(5.0, 0.24, 0.72), i % 2 ? 0x3a7be0 : 0xf4c32c, Math.sin(a) * r, 1.18, Math.cos(a) * r, 0, a); }
-  const near = b.build(); root.add(near);
+  const near = b.build(); root.add(near, bf.build({ cast: false, recv: false }));
   // monte ao longe com castelo, moinhos e nuvens de algodão
   const f = new B(); for (let i = 0; i < 20; i++) { const a = (i / 20) * PI * 2 + R() * 0.2, r = 92 + R() * 45, s = 20 + R() * 22; f.add(g.sph(1, 22, 12), [0x86a84f, 0x9ab85a, 0xc2b25e, 0x7a9c4a][i % 4], Math.sin(a) * r, -3, Math.cos(a) * r, 0, R() * 6, 0, s, 7 + R() * 13, s * 0.9); if (i % 3 === 0) for (let k = 0; k < 5; k++) f.add(g.sph(1, 10, 8), 0x5f8040, Math.sin(a + k * 0.05) * (r - s * 0.55), 6 + R() * 2, Math.cos(a + k * 0.05) * (r - s * 0.55), 0, 0, 0, 2.2); }
   { const cx = -62, cz = -88; f.add(g.sph(1, 22, 14), 0x9ab85a, cx, -4, cz, 0, 0, 0, 30, 22, 28); for (const [x, z, h] of [[-9, 0, 13], [9, 0, 13], [0, -7, 17]]) { f.add(g.cyl(3, 3.2, h, 16), 0xd9c7a0, cx + x, 15 + h / 2, cz + z); for (let k = 0; k < 8; k++) f.add(g.box(1.3, 1.6, 1), 0xd9c7a0, cx + x + Math.sin(k * 0.785) * 2.8, 15.8 + h, cz + z + Math.cos(k * 0.785) * 2.8, 0, k * 0.785); } f.add(g.box(18, 8, 2), 0xcdb98f, cx, 19, cz + 1).add(g.box(4, 5, 2.4), 0x6b4a2e, cx, 17.5, cz + 1.2); }
