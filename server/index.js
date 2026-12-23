@@ -39,12 +39,17 @@ wss.on('connection', (ws) => {
       }
       if (!ws.prof) { if (m.t === 'criar' || m.t === 'entrar') send({ t: 'erro', m: 'A ligação foi renovada. Tenta outra vez.' }); return; }
       if (m.t === 'criar' || m.t === 'entrar') {
-        let rm; if (m.t === 'criar') { if (rooms.size >= 60) return send({ t: 'erro', m: 'Há salas a mais. Tenta daqui a pouco.' }); const c = newCode(); rm = new Room(c); rooms.set(c, rm); } else rm = rooms.get(String(m.code || '').toUpperCase().trim());
+        let rm; if (m.t === 'criar') { if (rooms.size >= 60) return send({ t: 'erro', m: 'Há salas a mais. Tenta daqui a pouco.' }); const c = newCode(); rm = new Room(c); rooms.set(c, rm); } else {
+          const c = String(m.code || '').toUpperCase().trim(); rm = rooms.get(c);
+          // depois de uma atualização do servidor, quem estava na sala volta a abri-la com o mesmo código
+          if (!rm && m.volta && c.length === 4 && [...c].every((x) => AB.includes(x)) && rooms.size < 60) { rm = new Room(c); rooms.set(c, rm); rm.say(null, 'O servidor foi atualizado. A sala voltou, o anfitrião pode recomeçar.'); }
+        }
         if (!rm) return send({ t: 'erro', m: 'Essa sala não existe ou já fechou.', sala: 1 });
         for (const o of rooms.values()) if (o !== rm) { const p = o.pl.find((x) => !x.bot && x.prof.k === ws.prof.k); if (p) { if (p.ws && p.ws !== ws) { o.send(p, { t: 'fora', m: 'Entraste com este perfil noutra sala.' }); p.ws.room = null; } p.ws = p.ws || ws; o.quit(p.ws); } }
         ws.room = rm; if (!rm.add(ws.prof, ws)) { ws.room = null; send({ t: 'erro', m: 'A sala está cheia (12 jogadores).', sala: 1 }); } return;
       }
       if (m.t === 'sair') { ws.room?.quit(ws); ws.room = null; return send({ t: 'saiste' }); }
+      if (m.t === 'bug') { if ((ws.bugs = (ws.bugs || 0) + 1) <= 12) console.error('BUG', JSON.stringify({ quem: ws.prof.name, sala: ws.room?.code, fase: ws.room?.phase, jogo: ws.room?.game?.id, m: String(m.m || '').slice(0, 900) })); return; }
       ws.room?.msg(ws, m);
     } catch (e) { console.error('msg', m.t, e); if (m.t === 'login') send({ t: 'erro', m: 'Falha ao ler o perfil. Tenta outra vez.' }); }
   });
@@ -59,5 +64,5 @@ setInterval(() => {
 }, 8);
 await initStore();
 const PORT = process.env.PORT || 3000; srv.listen(PORT, '0.0.0.0', () => console.log('Tudo ou Nada em http://localhost:' + PORT));
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { try { await flush(); } catch {} process.exit(0); });
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { for (const r of rooms.values()) try { r.all({ t: 'chat', i: -1, m: 'O servidor vai atualizar, a sala volta já a seguir.' }); } catch {} try { await flush(); } catch {} process.exit(0); });
 process.on('unhandledRejection', (e) => console.error('rej', e));

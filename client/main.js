@@ -25,6 +25,8 @@ function resize() { const w = innerWidth, h = innerHeight; R.setPixelRatio(pr); 
 function quality() { const q = A.opt.q; pr = Math.min(devicePixelRatio || 1, q === 2 ? 1.6 : q === 1 ? 1 : 0.75); const s = q > 0; if (sun.castShadow !== s) { sun.castShadow = s; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); } const sz = q === 2 ? 2048 : 1024; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
 A.setOpt = (k, v) => { A.opt[k] = v; LS.set('tn_opt', JSON.stringify(A.opt)); if (k === 'q') quality(); };
 
+// ---------- erros enviados para os registos do servidor ----------
+let nb = 0; const seenB = new Set(); function bug(m) { if (++nb > 12 || seenB.has(m)) return; seenB.add(m); A.send({ t: 'bug', m: m + ' | ' + [A.fase, A.g?.id, A.cam, innerWidth + 'x' + innerHeight, navigator.userAgent.slice(-60)].join(' ') }); } addEventListener('error', (e) => { if (e.message) bug('ERRO: ' + e.message + ' ' + (e.error?.stack || '').slice(0, 500)); }); addEventListener('unhandledrejection', (e) => bug('PROMESSA: ' + (e.reason?.stack || e.reason)));
 // ---------- rede ----------
 let ws = null, alive = false, offs = Infinity, rtt = 60, want = null, retry = null; const wait = [];
 A.send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -38,7 +40,7 @@ A.room = () => now() - offs; A.gt = () => (A.t0 === undefined ? -9 : (A.room() +
 
 const on = {
   pong(m) { rtt += (clamp(now() - m.c, 4, 500) - rtt) * 0.25; },
-  entrou(m) { A.nome = m.name; A.dinheiro = m.money; LS.set('tn_nome', m.name); LS.set('tn_tok', m.tok); if (want) { const c = want; want = null; A.send({ t: 'entrar', code: c }); return; } if (m.novo) toast('Perfil criado. Guarda bem o PIN.', true); ui.login('salas'); },
+  entrou(m) { A.nome = m.name; A.dinheiro = m.money; LS.set('tn_nome', m.name); LS.set('tn_tok', m.tok); if (want) { const c = want; want = null; A.send({ t: 'entrar', code: c, volta: 1 }); return; } if (m.novo) toast('Perfil criado. Guarda bem o PIN.', true); ui.login('salas'); },
   erro(m) { toast(m.m); play('erro'); if (m.login && m.tok) { LS.set('tn_tok', null); if (A.code) reset(); want = null; ui.login('perfil'); } if (m.sala && A.code) { reset(); ui.login('salas'); } },
   fora(m) { A.kicked = true; toast(m.m); reset(); ui.login('salas'); },
   sala(m) { for (const p of A.pl.values()) p.doll.free(); A.pl.clear(); A.me = m.me; A.code = m.code; offs = now() - m.now; pend = []; seq = 0; needHard = true; A.kicked = false; ui.login(null); $('#hud').hidden = false; history.replaceState(null, '', '/?sala=' + m.code); A.urlSala = m.code; camPitch = -0.12; A.cam = 'andar'; },
@@ -84,7 +86,7 @@ function onSnap(m) {
   if (m.g && A.S) { Object.assign(A.S, m.g.S); A.sc = m.g.sc; A.hp = m.g.hp || A.hp; }
   const seen = new Set(); if (m.p) for (const a of m.p) { const p = A.pl.get(a[0]); if (!p) continue; seen.add(p); const e = { t: m.s, te: m.s, x: a[1] / 500, y: a[2] / 500, z: a[3] / 500, vx: a[4] / 100, vy: a[5] / 100, vz: a[6] / 100, face: a[7] / 100, yaw: a[8] / 100, pitch: a[9] / 100, fl: a[10], stun: a[11] / 100, ep: a[12] }; p.buf.push(e); if (p.buf.length > 24) p.buf.shift(); if (p.idx === A.me) recon(e, a[13]); }
   for (const p of A.pl.values()) if (!seen.has(p) && p.buf.length) p.buf[p.buf.length - 1].te = m.s;
-  if (m.w) { wball.s = m.w.map((v) => v / 100); wball.t = t; } if (m.e) for (const a of m.e) arena.ent(a); if (m.x) for (const id of m.x) arena.kill(id); if (m.ev) for (const e of m.ev) try { ev(e); } catch (x) { console.error(e, x); }
+  if (m.w) { wball.s = m.w.map((v) => v / 100); wball.t = t; } if (m.e) for (const a of m.e) arena.ent(a); if (m.x) for (const id of m.x) arena.kill(id); if (m.ev) for (const e of m.ev) try { ev(e); } catch (x) { console.error(e, x); bug('EVENTO ' + e[0] + ': ' + (x.stack || x)); }
 }
 let lastSnap = 0; const wball = { s: null, t: 0, m: null };
 
@@ -145,7 +147,7 @@ let drag = false; canvas.addEventListener('mousedown', (e) => { initAudio(); if 
 addEventListener('mousemove', (e) => { if (!locked && !drag) return; if (Math.abs(e.movementX) > 280 || Math.abs(e.movementY) > 280) return; if (A.shop) { shopRot += e.movementX * 0.01; return; } const s = 0.0011 * A.opt.sens * (zoom > 0.5 ? 0.28 : 1); if (A.cam === 'mesa' || A.cam === 'roleta') { obY -= e.movementX * s; obP = clamp(obP + e.movementY * s, 0.18, 1.4); return; } camYaw -= e.movementX * s; if (camYaw > PI) camYaw -= 2 * PI; if (camYaw < -PI) camYaw += 2 * PI; camPitch = clamp(camPitch - e.movementY * s, -1.35, 1.25); }); addEventListener('wheel', (e) => { if (A.cam === 'mesa' || A.cam === 'roleta') obR = clamp(obR + e.deltaY * 0.005, 3.5, 13); else dist = clamp(dist + e.deltaY * 0.003, 2.6, 9); }, { passive: true });
 const KM = { KeyW: BTN.F, ArrowUp: BTN.F, KeyS: BTN.B, ArrowDown: BTN.B, KeyA: BTN.L, ArrowLeft: BTN.L, KeyD: BTN.R, ArrowRight: BTN.R, Space: BTN.JUMP };
 addEventListener('keydown', (e) => {
-  if (!A.code) return; const c = e.code; if (typing()) { if (c === 'Enter' && document.activeElement === $('#cin')) { const v = $('#cin').value.trim(); if (v) A.send({ t: 'chat', m: v }); endChat(); } if (c === 'Escape') endChat(); return; }
+  if (!A.code) return; const c = e.code; if (typing()) { if (c === 'Enter' && document.activeElement === $('#cin')) { const v = $('#cin').value.trim(); if (/^\/bug\b/i.test(v)) { bug('JOGADOR: ' + v.slice(4)); toast('Bug enviado, obrigado!', true); } else if (v) A.send({ t: 'chat', m: v }); endChat(); } if (c === 'Escape') endChat(); return; }
   if (KM[c]) { if (document.activeElement !== document.body) document.activeElement?.blur(); btn |= KM[c]; e.preventDefault(); if (A.cam === 'mesa' && !A.playing && c !== 'Space' && A.fase === 'jogo') { A.cam = 'andar'; } } if (e.repeat) { if (c === 'Tab') e.preventDefault(); return; }
   if (c === 'Tab') { e.preventDefault(); ui.board(true); } if (c === 'KeyE') { if (A.shop) A.closeShop(); else if (near) openShop(near); } if (c === 'KeyT' && !A.playing) { A.closeShop(); A.send({ t: 'mesa' }); } if (c === 'KeyV' && A.fase === 'jogo' && !A.playing) A.cam = A.cam === 'mesa' ? 'andar' : 'mesa'; if (c === 'KeyF' && !A.playing) A.send({ t: 'pronto' }); if (c === 'Enter') { e.preventDefault(); $('#chat').classList.add('on'); $('#cin').focus(); btn = 0; } if (c === 'KeyO') A.openMenu($('#menu').hidden); if (c === 'KeyN' && A.fase === 'espera') A.send({ t: 'host', c: 'comecar' }); if (c === 'KeyG') wheel(!emo); if (c === 'Escape') { e.preventDefault(); if (now() - escAt < 250) return; escAt = now(); if (A.shop) A.closeShop(true); else if (!$('#menu').hidden) A.openMenu(false, true); else if (!locked) A.openMenu(true); return; }
   const n = /^(?:Digit|Numpad)([1-9])$/.exec(c)?.[1]; if (n) { if (A.playing && A.g.id === 'ppt') { if (n <= 3) { A.esc = n - 1; A.send({ t: 'esc', v: n - 1 }); play('clique'); } } else if (A.fase === 'aposta') document.querySelectorAll('#aposta [data-l]')[n - 1]?.click(); else { const L = emotes(); if (L[n - 1]) { A.send({ t: 'em', k: L[n - 1].k }); wheel(false); } } }

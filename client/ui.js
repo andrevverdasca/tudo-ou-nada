@@ -25,7 +25,7 @@ export function hud() {
   if (!A.playing) t += `<span class="cs" title="Código da sala">Sala <kbd>${esc(A.code || '')}</kbd></span>`; set('#fase', t);
   top(); if (A.prof) { const e = $('#saldo'); if (A.show === undefined) A.show = A.prof.money; const d = A.prof.money - A.show; if (d) { A.show += Math.abs(d) < 4 ? d : Math.round(d * 0.22); if (d > 0) $('#bolsa').classList.add('up'); } else $('#bolsa').classList.remove('up'); const v = String(A.show); if (e.textContent !== v) e.textContent = v; const pr = A.prof.money - A.prof.av; set('#preso', pr ? pr + ' apostadas' : ''); }
   const tp = document.querySelector('.tp'); if (tp) tp.textContent = s;
-  let aj = ''; const L = (k, x) => `<div>${x} <kbd>${k}</kbd></div>`; if (!A.shop && f !== 'aposta' && f !== 'roleta') { if (A.playing) aj = `<div>${esc(GAMES[A.g.id].ctl)}</div>`; else { if (f === 'jogo') aj += L('V', A.cam === 'mesa' ? 'Andar pela vila' : 'Ver a mesa'); aj += L('T', 'Ir para a mesa') + L('Rato', 'Empurrar') + L('G', 'Gestos') + L('Enter', 'Conversar') + L('Tab', 'Jogadores') + (host ? L('O', 'Opções da sala') : ''); } } set('#ajuda', aj);
+  let aj = ''; const L = (k, x) => `<div>${x} <kbd>${k}</kbd></div>`; if (!A.shop && f !== 'aposta' && f !== 'roleta') { if (A.playing) aj = `<div>${esc(GAMES[A.g.id].ctl)}</div>`; else { if (f === 'jogo') aj += L('V', A.cam === 'mesa' ? 'Andar pela vila' : 'Ver a mesa'); aj += L('T', 'Ir para a mesa') + L('Rato', 'Empurrar') + L('G', 'Gestos') + L('Enter', 'Conversar, /bug para avisar') + L('Tab', 'Jogadores') + (host ? L('O', 'Opções da sala') : ''); } } set('#ajuda', aj);
   const hp = A.playing && A.hp?.[A.me]; set('#vidas', hp > 0 && GAMES[A.g.id].hp > 1 ? '♥'.repeat(hp) : '');
 }
 function top() {
