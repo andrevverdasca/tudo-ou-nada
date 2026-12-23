@@ -193,7 +193,7 @@ const LOGIC = {
   },
   snipers: {
     act(p) { if (p.press) this.shoot(p, (q) => { this.out(q, 'tinta'); this.ev('dano', q.idx, p.idx, 0); }); },
-    bot(p, b) { const s = p.bs; if (gunBot(this, p, b, 0.01, 0.75)) { if (this.t < (s.nx || 3)) p.inp.b &= ~BTN.ACT; else if (p.inp.b & BTN.ACT) { p.lastAct = false; s.nx = this.t + rnd(1.6, 3); } } else { p.inp.y = p.side ? -PI / 2 : PI / 2; if (this.t > (s.st || 0)) { s.st = this.t + rnd(0.5, 1.3); s.dir = pick([BTN.L, BTN.R]); } if (Math.abs(b.z) > 7.6) s.dir = (b.z > 0) === (p.side === 0) ? BTN.L : BTN.R; p.inp.b |= s.dir; } if (Math.abs(b.z) > 8) { p.inp.b &= ~(BTN.L | BTN.R); p.inp.b |= (b.z > 0) === (Math.sin(p.inp.y) > 0) ? BTN.L : BTN.R; } },
+    bot(p, b) { const s = p.bs; if (gunBot(this, p, b, 0.01, 0.75)) { if (this.t < (s.nx || 5)) p.inp.b &= ~BTN.ACT; else if (p.inp.b & BTN.ACT) { p.lastAct = false; s.nx = this.t + rnd(2, 4); } } else { p.inp.y = p.side ? -PI / 2 : PI / 2; if (this.t > (s.st || 0)) { s.st = this.t + rnd(0.5, 1.3); s.dir = pick([BTN.L, BTN.R]); } if (Math.abs(b.z) > 7.6) s.dir = (b.z > 0) === (p.side === 0) ? BTN.L : BTN.R; p.inp.b |= s.dir; } if (Math.abs(b.z) > 8) { p.inp.b &= ~(BTN.L | BTN.R); p.inp.b |= (b.z > 0) === (Math.sin(p.inp.y) > 0) ? BTN.L : BTN.R; } },
   },
   granadas: {
     act(p, b) { if (!p.held || p.cd > this.t) return; p.cd = this.t + this.def.cd; const d = dirOf(p.inp.y, clamp(p.inp.p, -0.8, 1.2)); this.spawn(5, { x: b.x + d[0] * 0.7, y: b.y + 1.5, z: b.z + d[2] * 0.7, vx: d[0] * 15 + b.vx * 0.3, vy: d[1] * 15 + 3, vz: d[2] * 15 + b.vz * 0.3, r: 0.28, own: p }); this.ev('lanca', p.idx); },
