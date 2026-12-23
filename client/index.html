@@ -28,6 +28,9 @@
 <section id="inicio" hidden></section>
 <div id="carrega"><div><h1>Tudo<i>ou</i>Nada</h1><p>A montar a praça...</p></div></div>
 <div id="aviso" role="status"></div>
+<script>
+addEventListener('error', function (e) { var p = document.querySelector('#carrega p'); if (!p || !e.message) return; var c = document.createElement('canvas'), gl = c.getContext('webgl2'); p.textContent = gl ? 'Algo correu mal ao abrir o jogo. Atualiza a página.' : 'O teu browser não tem gráficos 3D (WebGL) ligados. Liga a aceleração de hardware nas definições do browser, ou experimenta o Chrome.'; });
+</script>
 <script type="module" src="jogo.js"></script>
 </body>
 </html>
