@@ -1,12 +1,4 @@
-databases:
-  - name: tudo-ou-nada-db
-    databaseName: tudo_ou_nada_db
-    user: tudo_ou_nada_db_user
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: "18"
-    ipAllowList: []
-
+# DATABASE_URL (Neon) mete-se à mão no Render, em Environment, para não ficar no código.
 services:
   - type: web
     name: tudo-ou-nada
@@ -20,7 +12,3 @@ services:
     envVars:
       - key: SECRET
         generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: tudo-ou-nada-db
-          property: connectionString

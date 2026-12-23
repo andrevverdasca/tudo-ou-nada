@@ -17,7 +17,7 @@ export async function initStore() {
   if (process.env.DATABASE_URL) {
     try {
       const { default: pg } = await import('pg');
-      pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, connectionTimeoutMillis: 8000, ssl: /render\.com/.test(process.env.DATABASE_URL) ? { rejectUnauthorized: false } : undefined });
+      pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 5000, connectionTimeoutMillis: 10000, ssl: /render\.com/.test(process.env.DATABASE_URL) ? { rejectUnauthorized: false } : undefined });
       pool.on('error', (e) => console.error('pg', e.message));
       await pool.query('create table if not exists perfis (k text primary key, d jsonb not null, em timestamptz not null default now())');
       console.log('perfis: postgres');
