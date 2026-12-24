@@ -13,7 +13,7 @@ export const laserAngs = (t) => {
   if (t > 13.5) { const u = t - 13.5, b = PI / 2 + 0.85 * 13.5 - 0.62 * u; o.push(b); if (t > 30) o.push(b + PI); }
   return o;
 };
-export const laserOn = (t, k) => k < 2 || (k === 2 ? t > 16 : t > 32.5);
+export const laserOn = (t, k) => (k < 2 && t > 1.5) || (k === 2 ? t > 16 : t > 32.5);
 export const bolasR = (t) => clamp(11.5 - Math.max(0, t - 14) * 0.17, 4, 11.5);
 export const lavaY = (t) => -0.6 + Math.max(0, t - 8) * 0.25;
 export const sumoR = (t) => clamp(9.5 - Math.max(0, t - 8) * 0.16, 3.2, 9.5);
@@ -86,10 +86,10 @@ function tower() {
   return { cols, arms };
 }
 
-const covers = (seed, n) => {
+const covers = (seed, n, clear = 15.7) => {
   const R = rng(seed), c = [];
   for (let i = 0; i < n; i++) {
-    const a = 0.3 + (i / n) * PI + R() * 0.25, r = 4.5 + R() * 9, x = Math.sin(a) * r, z = Math.cos(a) * r, big = R() < 0.45, w = big ? 1.6 : 0.9, h = big ? 1.1 : 0.75, yaw = R() * PI;
+    const a = 0.3 + (i / n) * PI + R() * 0.25, r = 4.5 + R() * Math.min(9, clear - 6.7), x = Math.sin(a) * r, z = Math.cos(a) * r, big = R() < 0.45, w = big ? 1.6 : 0.9, h = big ? 1.1 : 0.75, yaw = R() * PI;
     for (const s of [1, -1]) c.push(box(x * s, h, z * s, w, h, 0.7, yaw, { m: big ? 'caixa' : 'espuma' }));
   }
   c.push(cyl(0, 0, 1.3, 0, 2.6, { m: 'pedra' }));
@@ -111,17 +111,17 @@ export const GAMES = {
   tiroteio: { name: 'Tiroteio de Tinta', desc: 'Quatro tiros e o boneco rebenta. Mais eliminações ganha!', ctl: 'Rato: disparar, Espaço: saltar', act: 'gun', view: 'fp', kind: 'pontos', time: 60, ffa: 6, sizes: [1, 2, 3, 4], ic: '🔫', gun: { cd: 0.17, spread: 0.018 }, hp: 4, respawn: 2.2,
     make: (seed) => ({ R: 21, cols: covers(seed, 7), spd: 6.2, spawn: ring(17), mark: 'bordo' }) },
   snipers: { name: 'Duelo de Snipers', desc: 'Um tiro, uma cabeça a menos. Não há segunda vida!', ctl: 'Rato: disparar, botão direito: mira', act: 'gun', view: 'fp', scope: true, kind: 'elim', time: 60, sizes: [1, 2, 3, 4], ic: '🔭', gun: { cd: 1.5, spread: 0 }, hp: 1,
-    make: (seed) => { const R = rng(seed), c = []; for (const s of [-1, 1]) { c.push(box(s * 17.5, 0.9, 0, 2.6, 0.9, 9, 0, { m: 'madeira' }), box(s * 14, 0.45, 0, 0.9, 0.45, 3, 0, { m: 'madeira' })); for (let i = -1; i <= 1; i++) c.push(box(s * 15.4, 2.4, i * 5.4 + (R() - 0.5) * 1.6, 0.35, 0.65, 1.35, 0, { m: 'caixa' })); } for (let i = 0; i < 4; i++) { const z = -9 + i * 6 + R() * 2; c.push(box((R() - 0.5) * 12, 1.1, z, 0.5 + R(), 1.1, 1 + R(), R() * 3, { m: 'espuma' })); } return { R: 21.5, cols: c, spd: 6, spawn: lines(18, 3.6, 1.8), mark: 'bordo' }; } },
+    make: (seed) => { const R = rng(seed), c = []; for (const s of [-1, 1]) { c.push(box(s * 17.5, 0.9, 0, 2.6, 0.9, 9, 0, { m: 'madeira' }), box(s * 14, 0.45, 0, 0.9, 0.45, 3, 0, { m: 'madeira' })); for (let i = -1; i <= 1; i++) c.push(box(s * 15.4, 2.7, i * 5.4 + (R() - 0.5) * 1.6, 0.35, 0.9, 1.35, 0, { m: 'caixa' })); } for (let i = 0; i < 4; i++) { const z = -9 + i * 6 + R() * 2; c.push(box((R() - 0.5) * 12, 1.1, z, 0.5 + R(), 1.1, 1 + R(), R() * 3, { m: 'espuma' })); } return { R: 21.5, cols: c, spd: 6, spawn: lines(18, 3.6, 1.8), mark: 'bordo' }; } },
   granadas: { name: 'Chuva de Granadas', desc: 'Atira granadas e manda os outros borda fora! Três vidas cada um.', ctl: 'Rato: atirar granada', act: 'throw', kind: 'elim', time: 60, ffa: 6, sizes: [1, 2, 3, 4], ic: '💣', cd: 0.75, hp: 3, lives: true,
     make: (seed) => { const c = [cyl(0, 0, 7.5, 2, 3, { m: 'pedra' })]; for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2 + (seed % 7); c.push(cyl(Math.sin(a) * 12.2, Math.cos(a) * 12.2, 2.9, 2, 3 + (i % 2) * 0.35, { m: 'madeira' })); } return { floor: NOF, fallY: 1.2, below: 'agua', cols: c, spawn: ring(5.5, 3) }; } },
   dardos: { name: 'Guerra de Dardos', desc: 'Espeta os outros com dardos. Dois e estão fora!', ctl: 'Rato: lançar dardo', act: 'throw', kind: 'elim', time: 60, ffa: 6, sizes: [1, 2, 3, 4], ic: '🏹', cd: 0.95, hp: 2,
-    make: (seed) => ({ R: 20, cols: covers(seed + 3, 4), spawn: ring(15), mark: 'feltro' }) },
+    make: (seed) => ({ R: 20, cols: covers(seed + 3, 4, 15), spawn: ring(15), mark: 'feltro' }) },
   pintar: { name: 'Pintar a Manta', desc: 'Pinta o chão a correr. Quem tiver mais quadrados ganha!', ctl: 'Rato: empurrar', act: 'push', kind: 'pontos', time: 40, ffa: 6, sizes: [1, 2, 3, 4], ic: '🎨',
     make: () => ({ R: 19, spd: 7.6, spawn: ring(13), tiles: 'pintar' }) },
   lasers: { name: 'Salta Lasers', desc: 'Salta por cima dos raios. Cada vez mais depressa!', ctl: 'Espaço: saltar, Rato: empurrar', act: 'push', kind: 'elim', time: 60, ffa: 8, sizes: [1, 2, 3, 4], ic: '⚡',
-    make: () => ({ R: 21, cols: [cyl(0, 0, 1.9, 0, 2.2, { m: 'metal' })], spawn: ring(11), mark: 'escuro' }) },
+    make: (seed) => { const q = ring(11); return { R: 21, cols: [cyl(0, 0, 1.9, 0, 2.2, { m: 'metal' })], spawn: (si, pi, nS, size) => q((si + seed) % nS, pi, nS, size), mark: 'escuro' }; } },
   batata: { name: 'Batata Quente', desc: 'Passa a batata antes que rebente. Quem a tiver fica sem cabeça!', ctl: 'Toca noutro para passar, Rato: empurrar', act: 'push', kind: 'elim', time: 120, ffa: 8, sizes: [1, 2, 3, 4], ic: '🥔',
-    make: (seed) => ({ R: 17, cols: covers(seed + 9, 3), spawn: ring(11), mark: 'feltro' }) },
+    make: (seed) => ({ R: 17, cols: covers(seed + 9, 3, 11), spawn: ring(11), mark: 'feltro' }) },
   corrida: { name: 'Corrida de Obstáculos', desc: 'O primeiro a chegar à meta ganha!', ctl: 'Espaço: saltar, Rato: empurrar', act: 'push', kind: 'corrida', time: 90, ffa: 8, sizes: [1, 2, 3, 4], ic: '🏁',
     make: (seed) => { const o = obby(seed); return { floor: NOF, fallY: 0.4, below: 'agua', cols: o.cols, dyn: o.dyn, obby: o, spawn: (si, pi, nS, size) => { const n = nS * size, i = pi * nS + si; return { x: -1.6 - (i >> 2) * 1.1, y: 2, z: RR - 2.1 + (i & 3) * 1.4, yaw: PI / 2 }; } }; } },
   lava: { name: 'Lava a Subir', desc: 'A lava sobe. Trepa e não te deixes empurrar!', ctl: 'Espaço: saltar, Rato: empurrar', act: 'push', kind: 'elim', time: 80, ffa: 8, sizes: [1, 2, 3, 4], ic: '🌋',
@@ -129,11 +129,11 @@ export const GAMES = {
   bolas: { name: 'Bolas aos Encontrões', desc: 'Em cima de uma bola gigante, atira os outros para fora!', ctl: 'WASD: rolar', act: null, kind: 'elim', time: 60, ffa: 8, sizes: [1, 2, 3, 4], ic: '🎱', body: { r: 1.15, h: 2.3 },
     make: () => ({ floor: NOF, fallY: 1.2, below: 'agua', acc: 15, air: 6, spd: 13, glide: 0.3, rest: 0.85, bump: 1.25, jump: 0, dyn: (t) => [cyl(0, 0, bolasR(t), 2, 3, { m: 'gelo' })], spawn: ring(8, 3) }) },
   canhoes: { name: 'Caos de Canhões', desc: 'Desvia-te das balas de canhão. Uma basta!', ctl: 'WASD: fugir, Rato: empurrar', act: 'push', kind: 'elim', time: 60, ffa: 8, sizes: [1, 2, 3, 4], ic: '💥',
-    make: () => ({ floor: NOF, fallY: 1.2, below: 'lava', cols: [box(0, 2.5, -2, 11.5, 0.5, 9.5, 0, { m: 'ringue2' })], spawn: (si, pi, nS, size) => { const n = nS * size, i = pi * nS + si; return { x: ((i % 4) - 1.5) * 4.5, y: 3, z: -6 + Math.floor(i / 4) * 5, yaw: 0 }; }, cannons: 9 }) },
+    make: () => ({ floor: NOF, fallY: 1.2, below: 'lava', cols: [box(0, 2.5, -2, 11.5, 0.5, 9.5, 0, { m: 'ringue2' })], spawn: (si, pi, nS, size) => { const n = nS * size, i = pi * nS + si; return { x: ((i % 4) - (Math.min(n, 4) - 1) / 2) * 4.5, y: 3, z: -6 + Math.floor(i / 4) * 5, yaw: 0 }; }, cannons: 9 }) },
   corda: { name: 'Puxa a Corda', desc: 'Carrega o mais depressa que conseguires!', ctl: 'Martela o ESPAÇO', act: 'mash', lock: true, kind: 'pontos', time: 22, sizes: [1, 2, 3, 4], ic: '🪢', cam: 'lado',
     make: () => ({ spawn: (si, pi) => ({ x: (si ? 1 : -1) * (4 + pi * 1.9), y: 0, z: 0, yaw: si ? -PI / 2 : PI / 2 }), mark: 'corda' }) },
   moedas: { name: 'Chuva de Moedas', desc: 'Apanha moedas. Quem é empurrado deixa cair as suas!', ctl: 'Rato: empurrar', act: 'push', kind: 'pontos', time: 40, ffa: 8, sizes: [1, 2, 3, 4], ic: '🪙',
-    make: (seed) => ({ R: 18, cols: covers(seed + 5, 3), spawn: ring(12), mark: 'feltro' }) },
+    make: (seed) => ({ R: 18, cols: covers(seed + 5, 3, 12), spawn: ring(12), mark: 'feltro' }) },
   cadeiras: { name: 'Fichas Musicais', desc: 'Quando a música parar, sobe para uma ficha. Não chegam para todos!', ctl: 'WASD: correr, Rato: empurrar', act: 'push', kind: 'elim', time: 120, ffa: 8, sizes: [1, 2, 3, 4], ic: '🎵',
     make: () => ({ R: 19, spawn: ring(12), mark: 'feltro' }) },
   ppt: { name: 'Pedra, Papel, Tesoura', desc: 'À melhor de três. Pura psicologia!', ctl: 'Teclas 1, 2, 3', act: null, lock: true, kind: 'pontos', time: 60, sizes: [1], ic: '✊', cam: 'lado', choose: ['✊ Pedra', '✋ Papel', '✌️ Tesoura'],
@@ -141,7 +141,7 @@ export const GAMES = {
   moeda: { name: 'Moeda ao Ar', desc: 'Azul é cara, laranja é coroa. Sorte, só sorte.', ctl: 'Reza', act: null, lock: true, kind: 'pontos', time: 12, sizes: [1, 2, 3, 4], ic: '🎲', cam: 'lado',
     make: () => ({ spawn: lines(6), mark: 'bordo' }) },
   canhao: { name: 'Canhão Indeciso', desc: 'O canhão roda e dispara contra um pedestal. Não estejas lá!', ctl: 'Espaço: saltar entre pedestais, Rato: empurrar', act: 'push', kind: 'elim', time: 100, ffa: 8, sizes: [1, 2, 3, 4], ic: '🎰',
-    make: () => { const c = [cyl(0, 0, 2.6, 0, 3, { m: 'pedra' }), cyl(0, 0, 1.5, 3, 5, { m: 'none' })]; for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; c.push(cyl(Math.sin(a) * 8.6, Math.cos(a) * 8.6, 2.3, 0.2, 3, { m: 'madeira', ped: i })); } return { floor: NOF, fallY: 1.4, below: 'lava', cols: c, spawn: (si, pi, nS, size) => { const n = nS * size, i = pi * nS + si, a = (Math.floor((i * 8) / n) / 8) * PI * 2; return { x: Math.sin(a) * 8.6, y: 3, z: Math.cos(a) * 8.6, yaw: a + PI }; } }; } },
+    make: () => { const c = [cyl(0, 0, 2.6, 0, 3, { m: 'pedra' }), cyl(0, 0, 2.6, 3, 9, { m: 'none' })]; for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; c.push(cyl(Math.sin(a) * 8.6, Math.cos(a) * 8.6, 2.3, 0.2, 3, { m: 'madeira', ped: i })); } return { floor: NOF, fallY: 1.4, below: 'lava', cols: c, spawn: (si, pi, nS, size) => { const n = nS * size, i = pi * nS + si, a = (Math.floor((i * 8) / n) / 8) * PI * 2; return { x: Math.sin(a) * 8.6, y: 3, z: Math.cos(a) * 8.6, yaw: a + PI }; } }; } },
   placas: { name: 'Chão que Cai', desc: 'As placas caem depois de as pisares. Não pares!', ctl: 'WASD: correr, Espaço: saltar', act: 'push', kind: 'elim', time: 75, ffa: 8, sizes: [1, 2, 3, 4], ic: '🧱',
     make: () => ({ floor: (x, z, S, b) => { const g = TG.placas, i = tileAt(g, x, z); if (i < 0 || !S?.tiles || !inDisc(g, i, 12.2)) return -Infinity; for (let l = 0; l < 2; l++) if (S.tiles[l * 144 + i] < 2 && (!b || b.y + 0.95 > g.y[l])) return g.y[l]; return -Infinity; }, fallY: 0.6, below: 'agua', spawn: ring(8, 7), tiles: 'placas' }) },
   cor: { name: 'Cor Certa', desc: 'Corre para a cor anunciada antes que o resto desapareça!', ctl: 'WASD: correr, Rato: empurrar', act: 'push', kind: 'elim', time: 100, ffa: 8, sizes: [1, 2, 3, 4], ic: '🌈',
@@ -149,7 +149,7 @@ export const GAMES = {
   para: { name: '1, 2, 3, Para!', desc: 'Só andas com luz verde. Mexeste no vermelho, voltas ao início!', ctl: 'WASD: andar e PARAR', act: null, kind: 'corrida', time: 80, ffa: 8, sizes: [1, 2, 3, 4], ic: '🚦',
     make: (seed) => { const R = rng(seed), c = [box(-11, 0.6, 0, 0.4, 0.6, 19, 0, { m: 'espuma' }), box(11, 0.6, 0, 0.4, 0.6, 19, 0, { m: 'espuma' })]; for (let i = 0; i < 6; i++) c.push(box((R() - 0.5) * 16, 0.5, -10 + i * 4.2, 1.4 + R(), 0.5, 0.4, 0, { m: 'caixa' })); return { wall: [10.6, 19], cols: c, spd: 3.5, acc: 40, spawn: row(-17, 2.4), mark: 'para' }; } },
   rei: { name: 'Rei da Mesa', desc: 'Fica dentro do círculo para somar pontos. Corre com os outros!', ctl: 'Rato: empurrar', act: 'push', kind: 'pontos', goal: 25, time: 60, ffa: 6, sizes: [1, 2, 3, 4], ic: '👑',
-    make: (seed) => ({ R: 18, cols: covers(seed + 1, 3).slice(0, -1), pushK: 1.1, spawn: ring(13), mark: 'feltro' }) },
+    make: (seed) => ({ R: 18, cols: covers(seed + 1, 3, 13).slice(0, -1), pushK: 1.1, spawn: ring(13), mark: 'feltro' }) },
   cestos: { name: 'Lançamentos ao Cesto', desc: 'Encesta nas tabelas em movimento. A do fundo vale 3!', ctl: 'Rato: lançar (aponta mais alto)', act: 'throw', kind: 'pontos', time: 40, ffa: 6, sizes: [1, 2, 3, 4], ic: '🏀', cd: 0.7,
     make: () => ({ wall: [16, 16], cols: [...field(16, 16), box(0, 0.4, -2.5, 16, 0.4, 0.3, 0, { m: 'madeira' }), box(0, 3, -2.5, 16, 3, 0.2, 0, { m: 'none', soft: 1, ghost: 1 })], spawn: row(-7, 3), mark: 'madeira' }) },
   arcos: { name: 'Mochila a Jato', desc: 'Voa pelos arcos dourados. Mais arcos ganha!', ctl: 'Segura ESPAÇO: voar', act: 'push', kind: 'pontos', time: 40, ffa: 8, sizes: [1, 2, 3, 4], ic: '🚀',

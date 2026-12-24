@@ -99,8 +99,8 @@ export class Doll {
   reset() { for (const q of this.pt) q.init = false; this.last.copy(this.root.position); this.fall = this.fallV = 0; }
   // s: {vx,vz,vy,gr,stun,face,pitch,hold,aim,ball,jet,cheer}
   update(dt, s) {
-    dt = Math.min(dt, 0.05); this.t += dt; const t = this.t, sp = Math.hypot(s.vx, s.vz), run = Math.min(1, sp / 6), one = this.oneLeg, R = this.root;
-    if (sp > 1 || s.stun > 0 || !s.gr) this.em = null;
+    dt = Math.min(dt, 0.05); this.t += dt; const t = this.t, sp = Math.hypot(s.vx, s.vz), run = s.sit ? 0 : Math.min(1, sp / 6), one = this.oneLeg, R = this.root; if (s.sit) { s = { ...s, gr: true, stun: 0 }; }
+    if ((sp > 1 && !s.sit) || s.stun > 0 || !s.gr) this.em = null;
     if (this.em) { this.em.t += dt; if (this.em.t > (EMD[this.em.k] || 3)) this.em = null; }
     if (this.act) { this.act.t += dt; if (this.act.t > this.act.d) this.act = null; }
     const fy = R.rotation.y, sf = Math.sin(fy), cf = Math.cos(fy), lf = (s.vx * sf + s.vz * cf) / 7, lr = (s.vx * cf - s.vz * sf) / 7; // frente / lado
@@ -110,8 +110,8 @@ export class Doll {
     // passo
     const cad = 3.1 + run * 1.2; this.ph += (s.gr ? sp : 2) * dt * (one ? 1.15 : 1) * (cad / 2.4); const ph = this.ph, air = !s.gr && !s.ball;
     if (s.gr && !this.wasGr) this.sqv -= 5; if (!s.gr && this.wasGr && s.vy > 3) this.sqv += 4; this.wasGr = s.gr; this.sqv += ((1 - this.sq) * 210 - this.sqv * 14) * dt; this.sq = Math.max(0.6, Math.min(1.35, this.sq + this.sqv * dt));
-    this.lean = damp(this.lean, s.stun > 0 ? 0 : Math.max(-0.35, Math.min(0.42, lf * 0.34)) + (air ? -0.06 : 0), 9, dt); this.roll = damp(this.roll, Math.max(-0.3, Math.min(0.3, lr * -0.25)), 9, dt);
-    let hipY = 0.7 + UP, bob = 0, tw = 0, bx = 0; if (one === 2) hipY = 0.13; else if (run > 0.05 && s.gr) { bob = Math.abs(Math.sin(ph)) * 0.075 * run; tw = Math.sin(ph) * 0.2 * run; } if (one === 1) { bob += Math.max(0, Math.sin(ph * 1.3)) * 0.2 * run; bx = (this.leg[0] === 1 ? -1 : 1) * 0.12; }
+    if (!s.sit) this.lean = damp(this.lean, s.stun > 0 ? 0 : Math.max(-0.35, Math.min(0.42, lf * 0.34)) + (air ? -0.06 : 0), 9, dt); if (!s.sit) this.roll = damp(this.roll, Math.max(-0.3, Math.min(0.3, lr * -0.25)), 9, dt);
+    let hipY = 0.7 + UP, bob = 0, tw = 0, bx = 0; if (s.sit) hipY = 0.02; if (s.sit) { this.lean = damp(this.lean, -0.1 - (s.ac || 0) * 0.1, 8, dt); this.roll = damp(this.roll, (s.st || 0) * 0.16, 7, dt); } else if (one === 2) hipY = 0.13; else if (run > 0.05 && s.gr) { bob = Math.abs(Math.sin(ph)) * 0.075 * run; tw = Math.sin(ph) * 0.2 * run; } if (one === 1) { bob += Math.max(0, Math.sin(ph * 1.3)) * 0.2 * run; bx = (this.leg[0] === 1 ? -1 : 1) * 0.12; }
     const breath = Math.sin(t * 2.2) * 0.012; let em = this.em && EM[this.em.k] ? EM[this.em.k](this.em.t, t) : null;
     this.tilt.position.y = 0; this.hip.position.set(0, hipY * this.sq * (1 - fk * 0.78) + bob + breath + (em?.y || 0), 0);
     this.hip.rotation.set(0, 0, 0); this.hip.rotation.order = 'YXZ'; const fd = this.fallDir;
@@ -130,18 +130,18 @@ export class Doll {
         if (air) { tg.set(side * 0.62, 1.35 + Math.sin(t * 16 + side) * 0.16, 0.05); k = 170; }
         if (s.jet) tg.set(side * 0.42, 0.62, 0.1);
         if (s.ball) tg.set(side * 0.68, 1.12 + Math.sin(t * 7 + side) * 0.2, Math.cos(t * 6) * 0.1);
-        if (s.hold === 'cabeca') { tg.set(side * 0.24, 1.98, 0.08); k = 400; d = 30; } if (s.hold === 'frente') { tg.set(side * 0.17, 1.05, 0.5); k = 420; d = 30; }
+        if (s.sit) { tg.set(side * 0.15, 0.42 + UP * 0 + side * (s.st || 0) * 0.09, 0.44); k = 500; d = 34; } if (s.hold === 'cabeca') { tg.set(side * 0.24, 1.98, 0.08); k = 400; d = 30; } if (s.hold === 'frente') { tg.set(side * 0.17, 1.05, 0.5); k = 420; d = 30; }
         if (s.hold === 'arma') { const pi = s.pitch || 0; tg.set(side > 0 ? 0.1 : -0.12, 1.2 + Math.sin(pi) * 0.5, 0.42 + Math.cos(pi) * 0.16); k = 600; d = 38; } if (s.hold === 'atira' && side < 0) { tg.set(-0.34, 1.62, -0.28); k = 300; d = 26; }
         if (act?.a === 'empurra') { const e = Math.sin(Math.min(1, ak * 1.6) * PI); tg.set(side * 0.16, 1.12, 0.15 + e * 0.75); k = 900; d = 44; } if (act?.a === 'lanca' && side < 0) { const e = ak < 0.45 ? 1 : 0; tg.set(-0.2, e ? 1.75 : 1.0, e ? 0.35 : 0.65); k = 900; d = 40; } if (act?.a === 'puxa') { tg.set(side * 0.1, 0.95, 0.35 - Math.sin(ak * PI) * 0.35); k = 700; d = 40; } if (act?.a === 'chuta') { tg.set(side * 0.6, 1.2, -0.2); k = 300; }
-        tg.y += UP - (one === 2 ? 0.8 : 0); if (em?.h) { const e = em.h[i]; if (e) { tg.set(e[0], e[1] + (e[1] > 0.3 ? UP : 0) - (one === 2 ? 0.6 : 0), e[2]); k = 320; d = 24; } } if (this.down) { k = 22; d = 3.2; tg.set(side * 0.55, 0.12, 0.3); }
+        if (!s.sit) tg.y += UP - (one === 2 ? 0.8 : 0); if (em?.h && !s.sit) { const e = em.h[i]; if (e) { tg.set(e[0], e[1] + (e[1] > 0.3 ? UP : 0) - (one === 2 ? 0.6 : 0), e[2]); k = 320; d = 24; } } if (this.down) { k = 22; d = 3.2; tg.set(side * 0.55, 0.12, 0.3); }
       } else {
         const p = ph + (side > 0 ? PI : 0), st = Math.sin(p), cy = Math.cos(p); if (one) { tg.set(side * 0.05, Math.max(0, Math.sin(ph * 1.3)) * 0.16 * run, 0.04 + lf * 0.05); } else { const w = run * 0.6; tg.set(side * 0.13 + lr * st * w, 0.09 + Math.max(0, cy) * 0.36 * run, st * w * (lf >= -0.05 ? 1 : -1) * (Math.abs(lf) > 0.1 ? 1 : 0.4)); }
-        tg.y = Math.max(tg.y, 0.09); k = 1500; d = 60; if (air) { tg.set(side * 0.17, 0.22 + (side > 0 ? 0.24 : 0), side > 0 ? 0.28 : -0.34); k = 300; d = 24; } if (s.jet) { tg.set(side * 0.12, 0.05, -0.12 + Math.sin(t * 9 + i) * 0.08); k = 200; d = 18; } if (s.ball) { tg.set(side * 0.16, 0.09 + Math.max(0, Math.sin(ph * 2.2 + (side > 0 ? 0 : PI))) * 0.16, 0.05); k = 900; d = 50; }
+        tg.y = Math.max(tg.y, 0.09); if (s.sit) tg.set(side * 0.13, 0.1, 0.62); k = 1500; d = 60; if (air) { tg.set(side * 0.17, 0.22 + (side > 0 ? 0.24 : 0), side > 0 ? 0.28 : -0.34); k = 300; d = 24; } if (s.jet) { tg.set(side * 0.12, 0.05, -0.12 + Math.sin(t * 9 + i) * 0.08); k = 200; d = 18; } if (s.ball) { tg.set(side * 0.16, 0.09 + Math.max(0, Math.sin(ph * 2.2 + (side > 0 ? 0 : PI))) * 0.16, 0.05); k = 900; d = 50; }
         if (act?.a === 'chuta' && side < 0) { tg.set(-0.08, 0.35 + ak * 0.25, -0.35 + Math.min(1, ak * 2.2) * 1.05); k = 1500; } if (em?.f) { const e = em.f[leg]; if (e) { tg.set(e[0], e[1], e[2]); k = 500; d = 32; } } if (this.down) { k = 34; d = 4; tg.set(side * 0.2, 0.12, -0.2); }
       }
       tg.applyMatrix4(M); if (!q.init) { q.p.copy(tg); q.v.set(0, 0, 0); q.init = true; }
       const n = dt > 0.022 ? 2 : 1, h = dt / n; for (let z = 0; z < n; z++) { q.v.x += ((tg.x - q.p.x) * k - q.v.x * d) * h; q.v.y += ((tg.y - q.p.y) * k - q.v.y * d - (arm && k < 200 ? 9 * sc : 0)) * h; q.v.z += ((tg.z - q.p.z) * k - q.v.z * d) * h; q.p.addScaledVector(q.v, h); }
-      const e = a3.copy(q.p).applyMatrix4(inv); let dx = e.x - anc.x, dy = e.y - anc.y, dz = e.z - anc.z, D = Math.hypot(dx, dy, dz); if (D > L * 1.12) { const m = (L * 1.12) / D; e.set(anc.x + dx * m, anc.y + dy * m, anc.z + dz * m); q.p.copy(e).applyMatrix4(M); D = L * 1.12; } if (e.y < 0.08 && s.gr) { e.y = 0.08; }
+      const e = a3.copy(q.p).applyMatrix4(inv); let dx = e.x - anc.x, dy = e.y - anc.y, dz = e.z - anc.z, D = Math.hypot(dx, dy, dz); if (D > L * 1.12) { const m = (L * 1.12) / D; e.set(anc.x + dx * m, anc.y + dy * m, anc.z + dz * m); q.p.copy(e).applyMatrix4(M); D = L * 1.12; } if (e.y < 0.08 && s.gr && !s.sit) { e.y = 0.08; }
       const sl = Math.sqrt(Math.max(0, L * L - D * D)) * 0.62, c = this.tc ??= v(); c.set((anc.x + e.x) / 2, (anc.y + e.y) / 2, (anc.z + e.z) / 2); if (arm) { c.x += side * sl * 0.55; c.z -= sl * 0.55; c.y -= sl * 0.35 + 0.03; } else if (!this.peg[leg]) { c.z += sl * 0.95 + 0.02; c.x += side * sl * 0.12; }
       this.tube(i, anc, c, e, arm ? 0.058 : this.peg[leg] ? 0.055 : 0.074, arm ? 0.044 : this.peg[leg] ? 0.042 : 0.056);
       const o = this.ends[i]; o.position.copy(e); if (arm) { a5.set(e.x - c.x, e.y - c.y, e.z - c.z).normalize(); o.quaternion.setFromUnitVectors(a6.set(0, -1, 0), a5); } else { o.rotation.set(air ? 0.5 : Math.max(-0.5, Math.min(0.7, -(e.z) * 0.5 + (e.y - 0.09) * 1.6)) * (this.down ? 0 : 1), side * 0.14, 0); }

@@ -24,7 +24,7 @@ export class Game {
   ev(...a) { this.room.ev(a); }
   spawn(type, o) { const e = { id: this.eid++, type, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.5, a: 0, born: this.t, ...o }; this.ents.set(e.id, e); return e; }
   del(e) { if (this.ents.delete(e.id)) this.gone.push(e.id); }
-  live() { return this.ps.filter((p) => p.alive && !p.dead); }
+  live() { return (this.ord || this.ps).filter((p) => p.alive && !p.dead); }
   foes(p) { return this.ps.filter((q) => q.side !== p.side && q.alive && !q.dead); }
   near(p, list) { let b = null, d = 1e9; for (const q of list) { const k = dist(p.body, q.body || q); if (k < d) { d = k; b = q; } } return b && { q: b, d }; }
   add(p, n = 1) { this.score[p.side] += n; p.pts += n; this.dirty = true; if (this.score[p.side] >= this.goal) this.finish(p.side); }
@@ -38,7 +38,7 @@ export class Game {
   knock(q, dx, dz, pow, up = 4.4, stun = 0.85) { if (q.slip > this.t) return; const b = q.body, k = b.mod.kb; b.vx = dx * pow * k; b.vz = dz * pow * k; b.vy = up; b.gr = false; b.stun = Math.max(b.stun, stun); this.L.onKnock?.call(this, q); }
   push(p) {
     if (p.pcd > this.t) return; p.pcd = this.t + 0.75;
-    this.room.doPush(p, this.live(), (this.env.pushK || 1), this.env.reach || 2.2, (q, dx, dz, pw) => { q.lastHit = p; this.knock(q, dx, dz, pw); });
+    this.room.doPush(p, this.live(), (this.env.pushK || 1), this.env.reach || 2.2, (q, dx, dz, pw) => { q.lastHit = p; const ok = q.slip <= this.t; this.knock(q, dx, dz, pw); if (ok && this.id === 'sumo') q.slip = this.t + 1.2; });
   }
   // tiro instantâneo com compensação de latência
   shoot(p, cb) {
@@ -57,9 +57,9 @@ export class Game {
   }
   tick() {
     this.t += DT; const t = this.t, env = this.env; env.t = Math.max(0, t); env.frozen = t < 0 || t < (this.S.fr || 0) || (this.done !== null && this.def.kind !== 'elim');
-    const L = this.L;
-    for (const p of this.ps) {
-      if (p.dead) { if (t >= p.dead) { p.dead = 0; p.hp = this.def.hp || 1; const s = this.env.spawn(ri(this.sides.length), ri(this.size), this.sides.length, this.size); this.place(p, s); this.ev('volta', p.idx); } continue; }
+    const L = this.L; this.ord = this.ps.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((o) => o[1]);
+    for (const p of this.ord) {
+      if (p.dead) { if (t >= p.dead) { p.dead = 0; p.hp = this.def.hp || 1; const fo = this.foes(p); let s = null, sd = -1; for (let i = 0; i < this.ps.length; i++) { const c = this.env.spawn(i % this.sides.length, Math.floor(i / this.sides.length), this.sides.length, this.size), d = fo.length ? Math.min(...fo.map((q) => dist(q.body, c))) : rnd(); if (d + rnd(3) > sd) { sd = d; s = c; } } this.place(p, s); this.ev('volta', p.idx); } continue; }
       if (!p.alive) continue;
       let ins;
       if (p.bot) { p.bt -= DT; if (p.bt <= 0) { p.bt = 0.09; p.inp.b = 0; if (!env.frozen) L.bot?.call(this, p, p.body); } ins = [p.inp]; } else ins = this.room.takeInputs(p);
@@ -85,6 +85,7 @@ export class Game {
         const al = new Set(this.ps.filter((p) => p.alive).map((p) => p.side));
         if (al.size === 1) this.finish([...al][0]); else if (al.size === 0) { const last = Math.max(...this.ps.map((p) => p.outT)), w = new Set(this.ps.filter((p) => p.outT >= last - 0.001).map((p) => p.side)); this.finish(w.size === 1 ? [...w][0] : -1); }
       }
+      if (this.def.kind !== 'elim') { const al = new Set(this.ps.filter((p) => p.alive).map((p) => p.side)); if (al.size < 2 && this.done === null) this.finish(al.size ? [...al][0] : -1); }
       if (t > this.limit && this.done === null) this.timeUp();
     }
     return this.done !== null && t > this.endT;
@@ -166,7 +167,7 @@ const LOGIC = {
       const dir = p.side ? -1 : 1, h = this.S.h >= 0 ? this.ps.find((q) => q.idx === this.S.h) : null;
       if (h === p) { let tz = b.z; const n = this.near(p, this.foes(p)); if (n && n.d < 5 && (n.q.body.x - b.x) * dir > -1) tz += b.z > n.q.body.z ? 4 : -4; return go(p, b.x + dir * 5, clamp(tz, -9.5, 9.5)); }
       if (h && h.side === p.side) return go(p, h.body.x + dir * 2, h.body.z + (p.pi % 2 ? 4 : -4));
-      if (h) { const d = dist(b, h.body); if (d < 2.4) { p.inp.y = Math.atan2(h.body.x - b.x, h.body.z - b.z); if (Math.random() < 0.4) act(p); else p.inp.b |= BTN.F; } else go(p, h.body.x - (p.side ? -1 : 1) * -1 * Math.min(3, d * 0.3), h.body.z); return; }
+      if (h) { const d = dist(b, h.body); if (d < 2.4) { p.inp.y = Math.atan2(h.body.x - b.x, h.body.z - b.z); p.inp.b |= BTN.F; if (h.slip <= this.t && Math.random() < 0.6) act(p); } else go(p, h.body.x - dir * Math.min(3, d * 0.3), h.body.z); return; }
       const o = this.ball; if (o) { if (p.pi % 2 && this.size > 1 && Math.random() < 0.5) go(p, o.x - dir * 3, o.z + 2); else go(p, o.x, o.z, 0.2); }
     },
   },
@@ -193,7 +194,7 @@ const LOGIC = {
   },
   snipers: {
     act(p) { if (p.press) this.shoot(p, (q) => { this.out(q, 'tinta'); this.ev('dano', q.idx, p.idx, 0); }); },
-    bot(p, b) { const s = p.bs; if (gunBot(this, p, b, 0.01, 0.75)) { if (this.t < (s.nx || 5)) p.inp.b &= ~BTN.ACT; else if (p.inp.b & BTN.ACT) { p.lastAct = false; s.nx = this.t + rnd(2, 4); } } else { p.inp.y = p.side ? -PI / 2 : PI / 2; if (this.t > (s.st || 0)) { s.st = this.t + rnd(0.5, 1.3); s.dir = pick([BTN.L, BTN.R]); } if (Math.abs(b.z) > 7.6) s.dir = (b.z > 0) === (p.side === 0) ? BTN.L : BTN.R; p.inp.b |= s.dir; } if (Math.abs(b.z) > 8) { p.inp.b &= ~(BTN.L | BTN.R); p.inp.b |= (b.z > 0) === (Math.sin(p.inp.y) > 0) ? BTN.L : BTN.R; } },
+    bot(p, b) { const s = p.bs; if (gunBot(this, p, b, 0.01, 0.75)) { if (this.t < (s.nx || 5)) p.inp.b &= ~BTN.ACT; else if (p.inp.b & BTN.ACT) { p.lastAct = false; s.nx = this.t + rnd(2, 4); } } else if (this.t > 18 && this.foes(p).length) { const n = this.near(p, this.foes(p)).q.body; if (s.lx !== undefined && Math.hypot(b.x - s.lx, b.z - s.lz) < 0.15) s.av = this.t + 0.9; s.lx = b.x; s.lz = b.z; if (s.av > this.t) { go(p, n.x, b.z + (p.idx % 2 ? 6 : -6)); hop(p); } else go(p, n.x, n.z); return; } else { p.inp.y = p.side ? -PI / 2 : PI / 2; if (this.t > (s.st || 0)) { s.st = this.t + rnd(0.5, 1.3); s.dir = pick([BTN.L, BTN.R]); } if (Math.abs(b.z) > 7.6) s.dir = (b.z > 0) === (p.side === 0) ? BTN.L : BTN.R; p.inp.b |= s.dir; } if (Math.abs(b.z) > 8) { p.inp.b &= ~(BTN.L | BTN.R); p.inp.b |= (b.z > 0) === (Math.sin(p.inp.y) > 0) ? BTN.L : BTN.R; } },
   },
   granadas: {
     act(p, b) { if (!p.held || p.cd > this.t) return; p.cd = this.t + this.def.cd; const d = dirOf(p.inp.y, clamp(p.inp.p, -0.8, 1.2)); this.spawn(5, { x: b.x + d[0] * 0.7, y: b.y + 1.5, z: b.z + d[2] * 0.7, vx: d[0] * 15 + b.vx * 0.3, vy: d[1] * 15 + 3, vz: d[2] * 15 + b.vz * 0.3, r: 0.28, own: p }); this.ev('lanca', p.idx); },
@@ -225,7 +226,7 @@ const LOGIC = {
     init() { this.S.h = -1; this.nh = 0.8; },
     tick(t) {
       const S = this.S;
-      if (S.h < 0) { if (t > this.nh && this.done === null) { const p = pick(this.live()); S.h = p.idx; S.t0 = r2(t); this.fuse = t + rnd(9, 16); this.imm = null; this.dirty = true; this.ev('batata', p.idx); } return; }
+      if (S.h < 0) { if (t > this.nh && this.done === null) { const p = pick(this.live()); S.h = p.idx; S.t0 = r2(t); this.fuse = t + rnd(9, 16) * [1, 1, 1, 0.9, 0.8, 0.65, 0.55, 0.5, 0.5][this.live().length]; this.imm = null; this.dirty = true; this.ev('batata', p.idx); } return; }
       const p = this.ps.find((q) => q.idx === S.h), b = p.body;
       if (t > this.fuse) { this.ev('bum', r2(b.x), r2(b.y + 1), r2(b.z), 3.5); this.out(p, 'batata'); S.h = -1; this.nh = t + 1.6; for (const q of this.live()) if (dist(q.body, b) < 3.5) { const d = dist(q.body, b) || 1; this.knock(q, (q.body.x - b.x) / d, (q.body.z - b.z) / d, 8); } this.dirty = true; return; }
       if (b.stun > 0) return;
@@ -252,9 +253,9 @@ const LOGIC = {
   },
   lava: {
     tick(t) { const y = lavaY(t); for (const p of this.live()) if (p.body.y < y) this.out(p, 'lava'); },
-    bot(p, b) { const s = p.bs; if (s.arm === undefined || (b.y < 0.2 && b.gr && s.i > 1)) { let bd = 1e9; this.env.arms.forEach((a, k) => { const d = Math.hypot(a[0].x - b.x, a[0].z - b.z) + rnd(5); if (d < bd) { bd = d; s.arm = k; } }); s.i = 0; } const arm = this.env.arms[s.arm]; if (b.gr && b.y > 13.6) return brawl(this, p, clamp(2.9 - Math.max(0, this.t - 44) * 0.13, 0.7, 2.9)); while (b.gr && s.i < arm.length - 1 && b.y > arm[s.i].y - 0.15 && Math.hypot(arm[s.i].x - b.x, arm[s.i].z - b.z) < 1.2) s.i++; while (s.i > 0 && b.gr && b.y < arm[s.i].y - 1.4) s.i--; const w = arm[s.i], d = Math.hypot(w.x - b.x, w.z - b.z); if (s.i === 0 && d < 4 && b.y < 0.5) { const o = Math.hypot(w.x, w.z), k = (o + 3.2) / o; if (!s.ap && Math.hypot(w.x * k - b.x, w.z * k - b.z) > 0.9) return go(p, w.x * k, w.z * k); s.ap = true; } go(p, w.x, w.z, b.gr ? 0.2 : 0.7); const fx = b.x + Math.sin(p.inp.y) * 0.8, fz = b.z + Math.cos(p.inp.y) * 0.8, on = this.env.cols.some((c) => c.k === 0 && Math.abs(c.y + c.hy - b.y) < 0.2 && Math.hypot(fx - c.x, fz - c.z) < 1.5); if (b.gr && w.y > b.y + 0.3 && (b.y < 0.5 ? d < 3.6 : !on || d < 3.1)) hop(p); },
+    bot(p, b) { const s = p.bs; if (s.arm === undefined || (b.y < 0.2 && b.gr && s.i > 1)) { let bd = 1e9; this.env.arms.forEach((a, k) => { const d = Math.hypot(a[0].x - b.x, a[0].z - b.z) + rnd(5); if (d < bd) { bd = d; s.arm = k; } }); s.i = 0; } const arm = this.env.arms[s.arm]; if (b.gr && b.y > 13.6) return brawl(this, p, clamp(2.9 - Math.max(0, this.t - 44) * 0.13, 0.7, 2.9)); while (b.gr && s.i < arm.length - 1 && b.y > arm[s.i].y - 0.15 && Math.hypot(arm[s.i].x - b.x, arm[s.i].z - b.z) < 1.2) s.i++; while (s.i > 0 && b.gr && b.y < arm[s.i].y - 1.4) s.i--; const w = arm[s.i], d = Math.hypot(w.x - b.x, w.z - b.z); if (s.i === 0 && d < 4 && b.y < 0.5) { const o = Math.hypot(w.x, w.z), k = (o + 3.2) / o; if (!s.ap && Math.hypot(w.x * k - b.x, w.z * k - b.z) > 0.9) return go(p, w.x * k, w.z * k); s.ap = true; } go(p, w.x, w.z, b.gr ? 0.2 : 0.7); const fx = b.x + Math.sin(p.inp.y) * 0.8, fz = b.z + Math.cos(p.inp.y) * 0.8, on = this.env.cols.some((c) => c.k === 0 && Math.abs(c.y + c.hy - b.y) < 0.2 && Math.hypot(fx - c.x, fz - c.z) < 1.5 + b.mod.limp * 0.35); if (b.gr && w.y > b.y + 0.3 && (b.y < 0.5 ? d < 3.6 : !on || d < 3.1)) hop(p); },
   },
-  bolas: { bot(p, b) { const d = Math.hypot(b.x, b.z), out = (b.x * b.vx + b.z * b.vz) / (d || 1); if (d + out * 0.75 > bolasR(this.t) - 2.1) return go(p, 0, 0); const n = this.near(p, this.foes(p)); if (n) go(p, n.q.body.x + n.q.body.vx * 0.3, n.q.body.z + n.q.body.vz * 0.3, 0); } },
+  bolas: { bot(p, b) { const d = Math.hypot(b.x, b.z), out = (b.x * b.vx + b.z * b.vz) / (d || 1); if (d + out * 0.75 > bolasR(this.t) - 2.1) return go(p, 0, 0); const n = this.near(p, this.foes(p)); if (n) { const s = p.bs; if (this.t > (s.nt || 0)) { s.nt = this.t + rnd(0.3, 0.8); s.ld = rnd(0, 0.55); s.ox = rnd(-0.9, 0.9); s.oz = rnd(-0.9, 0.9); } go(p, n.q.body.x + n.q.body.vx * s.ld + s.ox, n.q.body.z + n.q.body.vz * s.ld + s.oz, 0); } } },
   canhoes: {
     tick(t) {
       this.nx ??= 0.8; if (t > this.nx) { this.nx = t + clamp(1.5 - t * 0.022, 0.6, 1.5); const n = 1 + ri(Math.min(5, 2 + Math.floor(t / 9))), ls = [...Array(9).keys()].sort(() => Math.random() - 0.5).slice(0, n); for (const l of ls) { this.spawn(7, { x: (l - 4) * 2.6, y: 4.05, z: 16.5, r: 1.05, a: 1, go: t + 0.6 }); this.ev('mecha', l); } }
@@ -314,7 +315,7 @@ const LOGIC = {
     init() { this.S.gr = 1; this.nx = rnd(1.8, 3); },
     fell() {},
     tick(t) { const S = this.S; if (t > this.nx) { if (S.gr === 1) { S.gr = 2; this.nx = t + 0.55; } else if (S.gr === 2) { S.gr = 0; this.nx = t + rnd(1.4, 2.5); this.red = t + 0.42; this.ev('vermelho'); } else { S.gr = 1; this.nx = t + rnd(1.3, 3.2); this.ev('verde'); } this.dirty = true; } for (const p of this.live()) { const b = p.body; p.u = b.z + 17; if (S.gr === 0 && t > this.red && b.stun <= 0 && Math.hypot(b.vx, b.vz) > 0.8) { this.ev('apanhado', p.idx, r2(b.x), r2(b.z)); const s = this.env.spawn(p.side, p.pi, this.sides.length, this.size); this.place(p, s); b.stun = 0.5; } if (b.z > 16.4) { this.ev('meta', p.idx); p.pts++; this.finish(p.side); break; } } const k = this.sides.map((s) => clamp(Math.round((Math.max(...s.ps.map((p) => p.u || 0)) / 33.4) * 100), 0, 100)); if (k.some((v, i) => v !== this.score[i])) { this.score = k; this.dirty = true; } },
-    bot(p, b) { const s = p.bs; s.k ??= rnd(0.03, 0.2); if (this.S.gr === 1) { s.slip = Math.random() < s.k; const o = this.env.cols.find((c) => c.hz < 1 && c.z > b.z && c.z - b.z < 1.6 && Math.abs(c.x - b.x) < c.hx + 0.6); if (s.nx === undefined || Math.abs(s.nx - b.x) < 0.3) s.nx = clamp(b.x + rnd(-1, 1), -9, 9); if (o) hop(p); go(p, o ? b.x : s.nx, b.z + 6); } else if (this.S.gr === 2 ? Math.random() < 0.5 : s.slip) { go(p, b.x, b.z + 5); if (this.S.gr === 0) s.slip = false; } },
+    bot(p, b) { const s = p.bs; s.k ??= rnd(0.03, 0.2); if (this.S.gr !== s.lg) { s.lg = this.S.gr; s.gt = this.t + rnd(0.1, 0.32); } if (this.S.gr === 1) { if (this.t < s.gt) return; s.slip = Math.random() < s.k; const o = this.env.cols.find((c) => c.hz < 1 && c.z > b.z && c.z - b.z < 1.6 && Math.abs(c.x - b.x) < c.hx + 0.6); if (s.nx === undefined || Math.abs(s.nx - b.x) < 0.3) s.nx = clamp(b.x + rnd(-1, 1), -9, 9); if (o) hop(p); go(p, o ? b.x : s.nx, b.z + 6); } else if (this.S.gr === 2 ? this.t < s.gt : s.slip) { go(p, b.x, b.z + 5); if (this.S.gr === 0) s.slip = false; } },
   },
   rei: {
     init() { this.S.zx = 0; this.S.zz = 0; this.nx = 11; this.fr = this.sides.map(() => 0); },
