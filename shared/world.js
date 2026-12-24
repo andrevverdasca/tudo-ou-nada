@@ -67,6 +67,8 @@ for (const g of PORTOES) for (const s of [-1, 1]) { const a = (g / 120) * Math.P
 { const p = (o, u, v, y, hx, hy, hz, e) => { const [x, z] = doLote(o, u, v); WCOLS.push(box(x, y, z, hx, hy, hz, o.yaw, e)); };
   p(STAND, 0, -3, 2, 5.3, 2, 0.15); p(STAND, -5.15, -0.6, 2, 0.12, 2, 2.4); p(STAND, 5.15, -0.6, 2, 0.12, 2, 2.4); p(STAND, 0, -0.2, 4.15, 5.6, 0.2, 3.3); for (const s of [-1, 1]) p(STAND, s * 5.15, 2.8, 2, 0.16, 2, 0.16); { const [x, z] = doLote(STAND, 0, -0.3); WCOLS.push(cyl(x, z, 1.9, 0, 0.3), cyl(x, z, 1.2, 0.3, 1.3)); } for (const s of [-1, 1]) p(STAND, s * 3.55, -0.9, 0.6, 0.85, 0.6, 1.35);
   p(GARAGEM, 0, -0.4, 1.9, 3.9, 1.9, 2.6); p(GARAGEM, 5.1, 1.4, 0.8, 0.35, 0.8, 0.3); }
+// balizas da praça: postes, trave e rede que amortece a bola
+for (const o of GOALS) { const p = (u, v, y, hx, hy, hz, e) => { const [x, z] = doLote(o, u, v); WCOLS.push(box(x, y, z, hx, hy, hz, o.yaw, e)); }, r = { rede: 1 }; for (const s of [-1, 1]) { const [x, z] = doLote(o, s * 1.8, 0); WCOLS.push(cyl(x, z, 0.09, 0, 2.1)); p(s * 1.8, -0.5, 1.0, 0.03, 1.0, 0.45, r); p(s * 1.8, -1.05, 0.4, 0.03, 0.4, 0.25, r); } p(0, 0, 2.1, 1.85, 0.07, 0.07); p(0, -1.42, 0.42, 1.8, 0.42, 0.04, r); p(0, -1.14, 1.12, 1.8, 0.3, 0.04, r); p(0, -0.86, 1.7, 1.8, 0.3, 0.04, r); p(0, -0.42, 2.09, 1.8, 0.03, 0.4, r); }
 export const telhadoY = (x, z) => { for (const s of SHOPS) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), u = (x - s.x) * c - (z - s.z) * n, v = (x - s.x) * n + (z - s.z) * c; if (Math.abs(u) < 5.3 && Math.abs(v) < 3.1) return CUME - TEL * Math.abs(v); } return 0; };
 export const WORLD_ENV = { cols: WCOLS, R: WORLD_R, spd: 7.2 };
 export const BOLA_ENV = { cols: WCOLS, R: MURO_R }; // a bola não sai da vila

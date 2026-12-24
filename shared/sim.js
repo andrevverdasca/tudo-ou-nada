@@ -216,7 +216,7 @@ export function stepBall(o, env, dt = DT, rest = 0.62, fric = 0.5) {
     if (py - o.r >= tmp.top - 0.3) { if (tmp.over && tmp.top > gy) gy = tmp.top; } else if (b.y < tmp.top && b.y + b.h > tmp.bot) {
       o.x += tmp.nx * tmp.pen; o.z += tmp.nz * tmp.pen;
       const vn = o.vx * tmp.nx + o.vz * tmp.nz;
-      if (vn < 0) { o.vx -= (1 + rest) * vn * tmp.nx; o.vz -= (1 + rest) * vn * tmp.nz; hit = Math.max(hit, -vn); }
+      if (vn < 0) { const e = c.rede ? 0 : rest; o.vx -= (1 + e) * vn * tmp.nx; o.vz -= (1 + e) * vn * tmp.nz; if (c.rede) { o.vx *= 0.7; o.vz *= 0.7; } hit = Math.max(hit, c.rede ? 0 : -vn); }
     }
   };
   if (env.cols) for (const c of env.cols) test(c);
