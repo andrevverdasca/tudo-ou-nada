@@ -5,6 +5,8 @@ import { GAMES, GAME_IDS, SIDE_NAMES, SIDE_COLORS, FFA_COLORS } from '../shared/
 import { ITEMS, bySlot, resale, colorOf } from '../shared/items.js';
 import { Game } from './minigames.js';
 import { save, backupOf } from './store.js';
+import { extra, venceu, vf, SEIS7, VIT7, usaSave } from './escondidas.js';
+usaSave(save);
 
 const ri = (n) => Math.floor(Math.random() * n), pick = (a) => a[ri(a.length)], R = Math.round;
 const BOT_NAMES = ['Zé Trapo', 'Tia Lã', 'Botões', 'Novelo', 'Dona Linha', 'Alfinete', 'Croché', 'Pantufa', 'Feltro', 'Dedal', 'Tricô', 'Fiapo'];
@@ -14,7 +16,7 @@ export const MAX = 12, PREMIO = 40, PARTICIPA = 10;
 export class Room {
   constructor(code) {
     this.code = code; this.t0 = Date.now(); this.now = 0; this.pl = []; this.phase = 'espera'; this.until = 0; this.round = 0; this.game = null; this.evs = []; this.tickN = 0; this.bag = []; this.hist = [];
-    this.cfg = { livre: 30, roleta: 4, off: {}, next: null }; this.wb = { x: 0, y: 0.6, z: 38, vx: 0, vy: 0, vz: 0, r: 0.55 }; this.emptyAt = 0; this.last = new Map();
+    this.cfg = { livre: 30, roleta: 4, esc: 5, off: {}, next: null }; this.wb = { x: 0, y: 0.6, z: 38, vx: 0, vy: 0, vz: 0, r: 0.55 }; this.emptyAt = 0; this.last = new Map();
     this.cars = new Map(); this.pcols = []; this.env = { ...WORLD_ENV, dyn: () => this.pcols }; this.benv = { ...BOLA_ENV, dyn: () => this.pcols };
   }
   ev(a) { this.evs.push(a); }
@@ -48,7 +50,7 @@ export class Room {
   carMsg() { return { t: 'carros', c: [...this.cars].map(([i, c]) => [i, c.k, R(c.x * 100) / 100, R(c.y * 100) / 100, R(c.z * 100) / 100, R(c.yw * 1000) / 1000, c.on ? 1 : 0]) }; }
   carSync() { this.pcols = [...this.cars.values()].filter((c) => !c.on).map((c) => carCol(c, CARROS[c.k])); this.all(this.carMsg()); }
   tiraCarro(i) { const c = this.cars.get(i); if (!c) return; const p = this.pl.find((q) => q.idx === i); if (p?.car) this.sai(p, true); this.cars.delete(i); this.carSync(); }
-  entra(p) { const c = this.cars.get(p.idx), b = p.body; if (!c || p.car || b.arena || b.stun > 0) return; p.car = c; c.on = true; c.vx = c.vy = c.vz = 0; b.r = 1.05; b.stun = 0; this.doCarro(p); b.ep = ((b.ep || 0) + 1) % 100; p.queue.length = 0; this.carSync(); this.ev(['liga', p.idx]); }
+  entra(p) { if (this.emEsc() || this.phase === 'final') return; const c = this.cars.get(p.idx), b = p.body; if (!c || p.car || b.arena || b.stun > 0) return; p.car = c; c.on = true; c.vx = c.vy = c.vz = 0; b.r = 1.05; b.stun = 0; this.doCarro(p); b.ep = ((b.ep || 0) + 1) % 100; p.queue.length = 0; this.carSync(); this.ev(['liga', p.idx]); }
   doCarro(p) { const b = p.body, c = p.car; b.x = c.x; b.y = c.y; b.z = c.z; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.face = c.yw; b.gr = c.gr; }
   sai(p, calado) {
     const c = p.car; if (!c) return; const S = CARROS[c.k], b = p.body; p.car = null; c.on = false; b.r = 0.42; for (let i = 0; i < 45; i++) stepCar(c, BTN.JUMP | (c.vx * Math.sin(c.yw) + c.vz * Math.cos(c.yw) > 1 ? BTN.B : 0), S, this.env); c.vx = c.vz = 0;
@@ -66,7 +68,7 @@ export class Room {
       else if (b.stun <= 0) { const a = X - Math.abs(u), e = Z - Math.abs(v); if (a < e) { const l = (Math.sign(u) || 1) * a; b.x += k * l; b.z -= s * l; } else { const l = (Math.sign(v) || 1) * e; b.x += s * l; b.z += k * l; } } }
   }
   seat(p) { if (p.car) this.sai(p); const n = Math.max(this.pl.length, 1), i = Math.max(0, this.pl.indexOf(p)), s = seatOf(i, n), b = p.body; Object.assign(b, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, arena: false, r: 0.42, h: 1.7, lock: false, gm: 1, ep: ((b.ep || 0) + 1) % 100 }); p.inp.y = s.yaw; p.queue.length = 0; this.ev(['tp', p.idx, R(s.yaw * 100) / 100]); }
-  players() { this.all({ t: 'js', j: this.pl.map((p) => ({ i: p.idx, n: p.prof.name, eq: p.prof.eq, pt: p.prof.parts, m: p.prof.money, b: p.bot ? 1 : 0, h: p === this.host ? 1 : 0, on: p.on ? 1 : 0, v: p.prof.st.vit, r: p.ready ? 1 : 0, bet: p.bet ? 1 : 0 })), cfg: this.cfg }); }
+  players() { this.all({ t: 'js', j: this.pl.map((p) => ({ i: p.idx, n: p.prof.name, eq: p.prof.eq, pt: p.prof.parts, m: p.prof.money, b: p.bot ? 1 : 0, h: p === this.host ? 1 : 0, on: p.on ? 1 : 0, v: p.prof.st.vit, vf: vf(p.prof), fi: p.prof.st.finais || 0, r: p.ready ? 1 : 0, bet: p.bet ? 1 : 0 })), cfg: this.cfg }); }
   sendProf(p) { if (p.bot) return; this.send(p, { t: 'perfil', p: { name: p.prof.name, money: p.prof.money, av: this.avail(p), items: p.prof.items, eq: p.prof.eq, parts: p.prof.parts, st: p.prof.st }, bk: backupOf(p.prof) }); }
   say(p, m) { this.all({ t: 'chat', i: p ? p.idx : -1, m }); }
   phaseMsg() {
@@ -75,7 +77,8 @@ export class Room {
     if (this.game && (this.phase === 'jogo' || this.phase === 'fim')) { o.g = this.pubGame(this.game); o.g.t0 = Math.round(this.now - this.game.t * 1000); o.g.S = this.game.S; o.g.sc = this.game.score; o.g.out = this.game.ps.filter((p) => !p.alive).map((p) => p.idx); }
     if (this.phase === 'aposta' || this.phase === 'jogo') o.bets = this.pl.filter((p) => p.bet).map((p) => [p.idx, p.bet.on, p.bet.amt]);
     if (this.phase === 'roleta' || this.phase === 'gira') o.rbs = this.pl.filter((p) => p.rb).map((p) => [p.idx, p.rb]);
-    if (this.phase === 'fim' || this.phase === 'fimroleta') o.res = this.res;
+    if (this.phase === 'fim' || this.phase === 'fimroleta' || this.phase === 'fimesc' || this.phase === 'final') o.res = this.res;
+    if (this.esc) o.esc = this.escMsg();
     if (this.phase === 'gira' || this.phase === 'fimroleta') o.n = this.num;
     o.rn = this.cfg.roleta - (this.round % this.cfg.roleta);
     return o;
@@ -115,7 +118,7 @@ export class Room {
     for (const p of this.pl) {
       let d = 0; const inG = g.ps.includes(p), won = inG && p.side === w;
       if (p.bet && w >= 0) d += p.bet.on === w ? p.bet.amt * (n - 1) : -p.bet.amt;
-      if (inG) { d += won ? PREMIO : PARTICIPA; p.prof.st.jogos++; if (won) p.prof.st.vit++; }
+      if (inG) { d += won ? PREMIO : PARTICIPA; p.prof.st.jogos++; if (won) venceu(p.prof); }
       if (d || p.bet) pay.push({ i: p.idx, d, b: p.bet ? p.bet.amt : 0, k: p.bet?.on }); this.money(p, d); p.bet = null;
     }
     for (const p of g.ps) { p.ending = true; }
@@ -125,7 +128,7 @@ export class Room {
   }
   money(p, d) { if (!d) return; const q = p.prof; q.money = Math.max(0, q.money + d); if (d > 0) q.st.ganho += d; else q.st.perdido -= d; q.st.max = Math.max(q.st.max || 0, q.money); if (!p.bot) save(q); }
   endFim() { const g = this.game; this.game = null; for (const p of g.ps) if (this.pl.includes(p)) this.seat(p); this.last.clear(); for (const p of this.pl) if (p.bot) this.botShop(p); this.goFree(); }
-  goFree() { if (this.round > 0 && this.round % this.cfg.roleta === 0 && this.rolled !== this.round) { this.rolled = this.round; for (const p of this.pl) { p.rb = { v: 0, p: 0, z: 0 }; if (!p.car) this.seat(p); if (p.bot) p.bs.betAt = this.now + 1500 + ri(9000); } this.go('roleta', T.roleta); } else this.go('livre', this.cfg.livre); this.players(); }
+  goFree() { if (this.round > 0 && this.round % this.cfg.roleta === 0 && this.rolled !== this.round) { this.rolled = this.round; for (const p of this.pl) { p.rb = { v: 0, p: 0, z: 0 }; if (!p.car) this.seat(p); if (p.bot) p.bs.betAt = this.now + 1500 + ri(9000); } this.go('roleta', T.roleta); } else if (this.cfg.esc && this.round > 0 && this.round % this.cfg.esc === 0 && this.feitas !== this.round && this.pl.length > 2) { this.feitas = this.round; if (!this.startEsc()) this.go('livre', this.cfg.livre); } else this.go('livre', this.cfg.livre); this.players(); }
   spin() { this.num = ri(37); this.go('gira', T.gira); }
   endRoulette() {
     const n = this.num, red = RED.has(n), pay = [];
@@ -151,12 +154,13 @@ export class Room {
     const now = this.now, w = [];
     for (const p of [...this.pl]) {
       if (!p.on && !p.bot && now - p.offAt > 75000 && !(this.game && this.game.ps.includes(p)) && !this.deve(p)) { this.remove(p); continue; }
-      const b = p.body; if (b.arena) continue; w.push(p);
-      let ins; if (p.bot) { this.botWorld(p); ins = [p.inp]; } else ins = this.takeInputs(p);
+      const b = p.body; if (b.arena) continue; w.push(p); const jogaEsc = this.emEsc(), preso = this.phase === 'esconde' && this.esc.s.has(p.idx);
+      let ins; if (p.bot) { if (jogaEsc) this.botEsc(p); else this.botWorld(p); ins = [p.inp]; } else ins = this.takeInputs(p);
       for (const inp of ins) {
         p.inp = inp; if (p.car) { const c = p.car; stepCar(c, inp.b, CARROS[c.k], this.env); if (c.bounced) { c.bounced = false; this.ev(['mola', p.idx]); } if (c.hit > 3 && now > (p.bat || 0)) { p.bat = now + 350; this.ev(['bate', p.idx, R(c.hit)]); } b.pitch = inp.p; b.yaw = inp.y; continue; }
-        stepBody(b, inp.b, inp.y, this.env); b.pitch = inp.p; if (b.bounced) { b.bounced = false; this.ev(['mola', p.idx]); }
-        const a = !!(inp.b & BTN.ACT); if (a && !p.lastAct && b.stun <= 0 && now > p.pcd) { p.pcd = now + 750; const o = this.wb; if (Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.abs(o.y - b.y) < 2) { o.vx = Math.sin(inp.y) * 17; o.vz = Math.cos(inp.y) * 17; o.vy = 5; this.ev(['chuto', p.idx]); } else this.doPush(p, this.pl.filter((q) => !q.body.arena), 1, 2.2, (q, dx, dz, pw) => { const k = pw * q.body.mod.kb; q.body.vx = dx * k; q.body.vz = dz * k; q.body.vy = 4.6; q.body.gr = false; q.body.stun = 1; }); } p.lastAct = a;
+        if (this.phase === 'final' && this.res.w === p.idx) { b.face = b.yaw = inp.y; continue; } // o vencedor fica em cima da mesa
+        stepBody(b, preso ? 0 : inp.b, inp.y, this.env); b.pitch = inp.p; if (b.bounced) { b.bounced = false; this.ev(['mola', p.idx]); }
+        const a = !!(inp.b & BTN.ACT); if (jogaEsc) { if (a && !p.lastAct && b.stun <= 0) this.escAct(p, inp.y); } else if (a && !p.lastAct && b.stun <= 0 && now > p.pcd) { p.pcd = now + 750; const o = this.wb; if (Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.abs(o.y - b.y) < 2) { o.vx = Math.sin(inp.y) * 17; o.vz = Math.cos(inp.y) * 17; o.vy = 5; this.ev(['chuto', p.idx]); } else this.doPush(p, this.pl.filter((q) => !q.body.arena), 1, 2.2, (q, dx, dz, pw) => { const k = pw * q.body.mod.kb; q.body.vx = dx * k; q.body.vz = dz * k; q.body.vy = 4.6; q.body.gr = false; q.body.stun = 1; }); } p.lastAct = a;
       }
     }
     for (let i = 0; i < w.length; i++) for (let j = 0; j < i; j++) { const A = w[i], C = w[j]; if (A.car && C.car) { const f = baterCarros(A.car, C.car, CARROS[A.car.k].m, CARROS[C.car.k].m); if (f > 3 && now > (A.bat || 0)) { A.bat = now + 350; this.ev(['bate', A.idx, R(f)]); } } else if (!A.car && !C.car) separate(A.body, C.body); }
@@ -175,12 +179,14 @@ export class Room {
     if (this.tickN % 2 === 0) this.snap();
   }
   machine(now) {
-    const hs = this.humans(); if (!hs.length) { this.emptyAt ||= now; if (this.phase !== 'gira' && this.phase !== 'fim') return; }
+    const hs = this.humans(); if (!hs.length) { this.emptyAt ||= now; if (!['gira', 'fim', 'esconde', 'procura', 'fimesc', 'final'].includes(this.phase)) return; }
     const f = this.phase, skip = hs.length && hs.every((p) => p.ready);
     if (f === 'aposta') for (const p of this.pl) if (p.bot && p.bs.betAt && now > p.bs.betAt) { p.bs.betAt = 0; const m = p.prof.money, a = Math.random() < 0.08 ? m : Math.min(m, 10 * (1 + ri(8))); if (a > 0) { const me = this.pending.sides.findIndex((s) => s.ps.includes(p)); p.bet = { on: me >= 0 ? me : ri(this.pending.sides.length), amt: a }; this.betEv(p); } }
     if (f === 'roleta') for (const p of this.pl) if (p.bot && p.bs.betAt && now > p.bs.betAt && p.rb) { p.bs.betAt = 0; const a = Math.min(p.prof.money, 10 * (1 + ri(10))), k = pick(['v', 'p', 'v', 'p', 'z']); if (a > 0) { p.rb[k] = k === 'z' ? Math.min(10, a) : a; this.all({ t: 'rb', i: p.idx, rb: p.rb }); } }
     if ((f === 'livre' && (now > this.until || skip))) return this.startBets();
     if (f === 'aposta' && (now > this.until || (skip && this.pl.every((p) => !p.bot || !p.bs.betAt || (p.bs.betAt = Math.min(p.bs.betAt, now + 300)) < 0)))) return this.startGame();
+    if (this.emEsc()) return this.escTick(now); if (f === 'fimesc' && now > this.until) return this.fechaEsc();
+    if (f === 'final' && now > this.until) { for (const p of this.pl) this.seat(p); this.phase = 'espera'; this.all(this.phaseMsg()); return this.players(); }
     if (f === 'fim' && now > this.until) return this.endFim();
     if (f === 'roleta' && (now > this.until || skip)) return this.spin();
     if (f === 'gira' && now > this.until) return this.endRoulette();
@@ -223,11 +229,11 @@ export class Room {
       case 'rb': { if (this.phase !== 'roleta' || !p.rb || !['v', 'p', 'z'].includes(m.k)) return; const o = p.rb.v + p.rb.p + p.rb.z - p.rb[m.k]; p.rb[m.k] = Math.max(0, Math.min(q.money - o, Math.floor(+m.a || 0))); this.all({ t: 'rb', i: p.idx, rb: p.rb }); return this.sendProf(p); }
       case 'pronto': p.ready = !p.ready; return this.players();
       case 'esc': if (this.game?.L.choose && this.game.ps.includes(p)) this.game.L.choose.call(this.game, p, m.v); return;
-      case 'em': if (typeof m.k === 'string' && ITEMS['emote:' + m.k] && (ITEMS['emote:' + m.k].p === 0 || q.items.includes('emote:' + m.k))) this.ev(['em', p.idx, m.k]); return;
+      case 'em': if (m.k === 'seis7' && q.items.includes(SEIS7)) return this.final(p); if (typeof m.k === 'string' && ITEMS['emote:' + m.k] && (ITEMS['emote:' + m.k].p === 0 || q.items.includes('emote:' + m.k))) this.ev(['em', p.idx, m.k]); return;
       case 'chat': { const s = String(m.m || '').trim().slice(0, 120); if (s && this.now > (p.chatT || 0)) { p.chatT = this.now + 500; this.say(p, s); } return; }
-      case 'mesa': if (!p.body.arena) this.seat(p); return;
-      case 'comprar': { const it = ITEMS[m.id]; if (!it || it.p === 0 || q.items.includes(m.id)) return; if (this.avail(p) < it.p) return this.err(p, 'Não tens moedas que cheguem.'); q.money -= it.p; q.items.push(m.id); if (it.slot !== 'emote' && it.slot !== 'carro') q.eq[it.slot] = it.k; if (it.slot === 'carro') this.say(null, `${q.name} comprou um carro: ${it.n}!`); return this.upd(p, 'compra'); }
-      case 'carro': { const b = p.body; if (b.arena) return; const perto = Math.hypot(b.x - GARAGEM.ix, b.z - GARAGEM.iz) < 7.5; if (m.a === 'entra') { const c = this.cars.get(p.idx); if (c && Math.hypot(c.x - b.x, c.z - b.z) < 3.4 && Math.abs(c.y - b.y) < 2) this.entra(p); return; } if (m.a === 'sai') { if (p.car && Math.hypot(p.car.vx, p.car.vz) < 40) this.sai(p); return; } if (!perto) return; if (m.a === 'guarda') { this.tiraCarro(p.idx); return this.send(p, { t: 'som', s: 'veste' }); } if (m.a === 'tira' && typeof m.k === 'string' && CARROS[m.k] && q.items.includes('carro:' + m.k)) return this.levanta(p, m.k); return; }
+      case 'mesa': if (!p.body.arena && !this.emEsc() && this.phase !== 'final') this.seat(p); return;
+      case 'comprar': { const it = ITEMS[m.id]; if (!it || it.p === 0 || q.items.includes(m.id)) return; if (m.id === SEIS7 && vf(q) < VIT7) return this.err(p, `O 6-7 pede ${VIT7} vitórias. Tens ${vf(q)}.`); if (this.avail(p) < it.p) return this.err(p, 'Não tens moedas que cheguem.'); q.money -= it.p; q.items.push(m.id); if (it.slot !== 'emote' && it.slot !== 'carro') q.eq[it.slot] = it.k; if (it.slot === 'carro') this.say(null, `${q.name} comprou um carro: ${it.n}!`); if (m.id === SEIS7) this.say(null, `Cuidado! ${q.name} comprou o 6-7 e pode acabar o jogo no próximo intervalo!`); return this.upd(p, 'compra'); }
+      case 'carro': { const b = p.body; if (b.arena) return; const perto = Math.hypot(b.x - GARAGEM.ix, b.z - GARAGEM.iz) < 7.5; if (m.a === 'entra') { const c = this.cars.get(p.idx); if (c && Math.hypot(c.x - b.x, c.z - b.z) < 3.4 && Math.abs(c.y - b.y) < 2) this.entra(p); return; } if (m.a === 'sai') { if (p.car && Math.hypot(p.car.vx, p.car.vz) < 40) this.sai(p); return; } if (!perto) return; if (m.a === 'guarda') { this.tiraCarro(p.idx); return this.send(p, { t: 'som', s: 'veste' }); } if (this.emEsc() || this.phase === 'final') return; if (m.a === 'tira' && typeof m.k === 'string' && CARROS[m.k] && q.items.includes('carro:' + m.k)) return this.levanta(p, m.k); return; }
       case 'buzina': if (p.car && this.now > (p.buz || 0)) { p.buz = this.now + 350; this.ev(['buzina', p.idx]); } return;
       case 'equipar': { const it = ITEMS[m.id]; if (!it || it.slot === 'emote' || it.slot === 'carro' || (it.p > 0 && !q.items.includes(m.id))) return; if (q.eq[it.slot] === it.k && it.slot !== 'col') delete q.eq[it.slot]; else q.eq[it.slot] = it.k; return this.upd(p, 'veste'); }
       case 'vender': { const it = ITEMS[m.id], i = q.items.indexOf(m.id); if (!it || i < 0) return; q.items.splice(i, 1); if (q.eq[it.slot] === it.k) delete q.eq[it.slot]; if (it.slot === 'carro' && this.cars.get(p.idx)?.k === it.k) this.tiraCarro(p.idx); q.money += resale(m.id); return this.upd(p, 'moedas'); }
@@ -242,10 +248,13 @@ export class Room {
     const c = this.cfg;
     if (m.c === 'comecar' && this.phase === 'espera') { if (this.pl.filter((q) => q.on).length < 2) return this.err(p, 'Junta pelo menos um amigo ou um bot.'); return this.startBets(); }
     if (m.c === 'saltar' && this.phase === 'livre') return this.startBets();
+    if (m.c === 'escondidas') { if (this.phase !== 'livre' && this.phase !== 'espera') return this.err(p, 'Espera pelo intervalo entre rondas.'); if (!this.startEsc()) this.err(p, 'Junta pelo menos um amigo ou um bot.'); return; }
+    if (process.env.TESTE && m.c === 'vits') { p.prof.st.vf = m.v; return this.upd(p, 'moedas'); }
     if (process.env.TESTE && m.c === 'vai') { Object.assign(p.body, { x: m.v[0], z: m.v[1], y: m.v[2] || 0, vx: 0, vz: 0, ep: ((p.body.ep || 0) + 1) % 100 }); return; } if (process.env.TESTE && m.c === 'rico') { p.prof.money = 1e6; return this.upd(p, 'moedas'); } if (process.env.TESTE && m.c === 'acabar' && this.game) return this.game.finish(0);
     if (m.c === 'bot+') { this.addBot(); return this.players(); }
     if (m.c === 'bot-') { const b = this.pl.filter((q) => q.bot && !(this.game?.ps.includes(q)) && !(this.pending?.sides.some((s) => s.ps.includes(q)))).pop(); if (b) this.remove(b); else this.err(p, 'Os bots estão a jogar, espera pelo fim da ronda.'); return; }
     if (m.c === 'livre') c.livre = [10, 20, 30, 45, 60, 90].includes(m.v) ? m.v : 30;
+    if (m.c === 'esc') c.esc = [0, 3, 4, 5, 6, 8, 10].includes(m.v) ? m.v : 5;
     if (m.c === 'roleta') c.roleta = Math.max(1, Math.min(10, m.v | 0)) || 4;
     if (m.c === 'jogo' && GAMES[m.v]) { if (c.off[m.v]) delete c.off[m.v]; else if (Object.keys(c.off).length < GAME_IDS.length - 1) c.off[m.v] = 1; }
     if (m.c === 'proximo') c.next = GAMES[m.v] ? m.v : null;
@@ -253,4 +262,5 @@ export class Room {
     this.players();
   }
 }
+Object.assign(Room.prototype, extra);
 export const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);

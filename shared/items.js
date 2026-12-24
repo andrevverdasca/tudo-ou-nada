@@ -19,11 +19,11 @@ const C = {
   pat: { liso: ['Liso', 0], riscas: ['Riscas', 150], bolas: ['Bolinhas', 170], xadrez: ['Xadrez', 220], vaca: ['Vaca', 260], zebra: ['Zebra', 280], coracoes: ['Corações', 300], estrelas: ['Estrelas', 340], arlequim: ['Arlequim', 420], notas: ['Notas de Banco', 900],
     retalhos: ['Manta de Retalhos', 380], leopardo: ['Leopardo', 460], tigre: ['Tigre', 520], zombie: ['Zombie', 680], tatuado: ['Todo Tatuado', 780], esqueleto: ['Esqueleto', 840], glitch: ['Avariado', 960], galaxia: ['Galáxia', 1200], lava: ['Lava', 1350], cromado: ['Cromado', 1700] },
   emote: { acenar: ['Acenar', 0], rir: ['Rir', 0], danca1: ['Bate Palmas', 0], chorar: ['Fazer Birra', 120], danca2: ['Danço do Robô', 200], danca3: ['Pés de Chumbo', 240], roda: ['Rodopio', 180], vira: ['Vira', 320], flexoes: ['Flexões', 260], minhoca: ['Minhoca', 500],
-    implorar: ['Implorar por Fichas', 160], galinha: ['Dança da Galinha', 210], morto: ['Fingir de Morto', 230], pino: ['Fazer o Pino', 340], moinho: ['Moinho no Chão', 460], aranha: ['Andar à Aranha', 620] },
+    implorar: ['Implorar por Fichas', 160], galinha: ['Dança da Galinha', 210], morto: ['Fingir de Morto', 230], pino: ['Fazer o Pino', 340], moinho: ['Moinho no Chão', 460], aranha: ['Andar à Aranha', 620], seis7: ['6-7 (ganha o jogo)', 10000] },
 };
 C.emote.danca2[0] = 'Dança do Robô';
 // ícone de cada gesto, para as miniaturas da loja
-const IC = { acenar: '👋', rir: '😂', danca1: '👏', chorar: '😭', danca2: '🤖', danca3: '🕺', roda: '🌀', vira: '💃', flexoes: '💪', minhoca: '🪱', implorar: '🙏', galinha: '🐔', morto: '💀', pino: '🤸', moinho: '🌪️', aranha: '🕷️' };
+const IC = { acenar: '👋', rir: '😂', danca1: '👏', chorar: '😭', danca2: '🤖', danca3: '🕺', roda: '🌀', vira: '💃', flexoes: '💪', minhoca: '🪱', implorar: '🙏', galinha: '🐔', morto: '💀', pino: '🤸', moinho: '🌪️', aranha: '🕷️', seis7: '👑' };
 C.hair.trancas = C.hair['tranças']; delete C.hair['tranças'];
 export const ITEMS = Object.create(null);
 for (const slot in C) for (const k in C[slot]) { const [n, p, c] = C[slot][k]; ITEMS[slot + ':' + k] = { id: slot + ':' + k, slot, k, n, p, c, ...(slot === 'emote' ? { ic: IC[k] } : null) }; }

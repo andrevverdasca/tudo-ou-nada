@@ -167,12 +167,14 @@ export class Doll {
   free() { this.root.parent?.remove(this.root); this.root.traverse((m) => { if (m.geometry && m.parent) m.geometry.dispose?.(); }); if (this.nameTag) { this.nameTag.material.map.dispose(); this.nameTag.material.dispose(); } }
 }
 const S = Math.sin, C = Math.cos;
-export const EMD = { acenar: 2, rir: 2.2, danca1: 3, chorar: 3, danca2: 5, danca3: 5, roda: 2.2, vira: 6, flexoes: 5, minhoca: 4, vitoria: 9, implorar: 5, galinha: 5, morto: 6, moinho: 4, aranha: 6, pino: 5 };
+export const EMD = { acenar: 2, rir: 2.2, danca1: 3, chorar: 3, danca2: 5, danca3: 5, roda: 2.2, vira: 6, flexoes: 5, minhoca: 4, vitoria: 9, implorar: 5, galinha: 5, morto: 6, moinho: 4, aranha: 6, pino: 5, seis7: 6 };
 const EM = {
   acenar: (e) => ({ h: [null, [-0.42 - S(e * 14) * 0.18, 1.78, 0.12]], m: 0.5 }),
   rir: (e) => ({ rx: -0.18 + S(e * 22) * 0.06, y: Math.abs(S(e * 11)) * 0.05, h: [[0.12, 0.9, 0.36], [-0.12, 0.9, 0.36]], m: 0.7 + S(e * 22) * 0.3, blink: 1 }),
   danca1: (e) => { const k = Math.abs(S(e * 8)); return { h: [[0.05 + k * 0.28, 1.25, 0.42], [-0.05 - k * 0.28, 1.25, 0.42]], rz: S(e * 4) * 0.14, y: k * 0.04, m: 0.4 }; },
   chorar: (e) => ({ rx: 0.3, h: [[0.14, 1.52, 0.36], [-0.14, 1.52, 0.36]], y: -Math.abs(S(e * 12)) * 0.05, rz: S(e * 9) * 0.1, m: 0.9, blink: 1, f: [[0.13, 0.09 + Math.max(0, S(e * 14)) * 0.2, 0.05], [-0.13, 0.09 + Math.max(0, -S(e * 14)) * 0.2, 0.05]] }),
+  // as mãos sobem e descem à vez, palmas para cima, como quem pesa dois números
+  seis7: (e) => { const k = S(e * 8.5); return { h: [[0.4, 1.12 + k * 0.3, 0.46], [-0.4, 1.12 - k * 0.3, 0.46]], rz: k * 0.09, ry: S(e * 1.7) * 0.18, y: Math.abs(k) * 0.05, m: 0.35 + Math.abs(k) * 0.4, lid: -0.3 }; },
   danca2: (e) => { const q = Math.floor(e * 3) % 4; return { h: [[0.5, q % 2 ? 1.5 : 0.75, 0.3], [-0.5, q % 2 ? 0.75 : 1.5, 0.3]], ry: (q - 1.5) * 0.35, rz: q < 2 ? 0.1 : -0.1, lid: -0.3 }; },
   danca3: (e) => { const k = e * 9; return { ry: S(k / 2) * 0.35, y: Math.abs(S(k)) * 0.1, h: [[0.35, 1.0 + S(k) * 0.25, 0.32], [-0.35, 1.0 - S(k) * 0.25, 0.32]], f: [[0.15, 0.09 + Math.max(0, S(k)) * 0.3, 0.2 * S(k)], [-0.15, 0.09 + Math.max(0, -S(k)) * 0.3, -0.2 * S(k)]], m: 0.5 }; },
   roda: (e) => ({ ry: e * 13, h: [[0.65, 1.15, 0], [-0.65, 1.15, 0]], y: 0.05, m: 0.8 }),
