@@ -64,8 +64,12 @@ function relate(b, c) {
   return true;
 }
 
+// contacto na horizontal entre um círculo e um colisor, com a normal
+export function toca(b, c) { return relate(b, c) ? { nx: tmp.nx, nz: tmp.nz, pen: tmp.pen, top: tmp.top, bot: tmp.bot } : null; }
+
 // env: { cols, dyn(t,S), S, t, R, rimH, floor(x,z,S), G, spd, acc, fric, jump, jet, frozen, lock }
 export function stepBody(b, btn, yaw, env, dt = DT) {
+  if (env.passo) return env.passo(b, btn, yaw, env, dt);
   const m = b.mod;
   if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
   b.yaw = yaw;

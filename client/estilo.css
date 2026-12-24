@@ -62,3 +62,4 @@ kbd{font:700 12px/1 "Rubik Variable";background:var(--tinta);color:var(--pano);b
 #resultado .sub{margin-top:4px;font-weight:600}.it.final{outline:3px solid #e3a71c;background:linear-gradient(180deg,#fff3c4,#fffaf0)}
 #resultado.fin{left:auto;right:22px;top:50%;transform:translateY(-50%);animation:none;min-width:0;width:min(400px,38vw);max-height:92vh;overflow:auto}#resultado.fin h2{font-size:30px}
 .caixa.larga{max-width:760px;width:min(760px,94vw);max-height:92vh;overflow:auto;text-align:left}.caixa.larga p{margin:8px 0;line-height:1.4}#perm{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:44vh;overflow:auto;margin:8px 0;padding:4px}#perm .it img{min-height:72px}
+.ener{width:210px;height:13px;margin:6px auto 0;border-radius:8px;background:#2a1e2bb0;border:2px solid #2a1e2b;overflow:hidden}.ener i{display:block;height:100%;border-radius:6px}

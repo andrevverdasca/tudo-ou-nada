@@ -4,6 +4,8 @@ Party game 3D no browser, até 12 jogadores. Toda a gente à volta de uma mesa d
 
 As moedas gastam-se nas lojas da vila. Quem ficar liso vende itens nos Penhores ou partes do corpo na Clínica Dr. Remendo. Dá para as ter de volta com operação plástica, mas ficam sempre com ar de remendo. Quem ficar sem pernas, sem um braço e com menos de 250 moedas joga todas as rondas até ganhar uma.
 
+São 35 minijogos. Os mais elaborados são os Tanques de Bolso (tiros que fazem ricochete, minas e bónus), o Combate de Papel (aviões com metralhadora e mísseis), o Rasto de Néon (motas que deixam paredes de luz), o Duelo de Feiticeiros (cartas com feitiços em cima de lava), o Assalto ao Cofre (roubar ouro com um segurança atrás), as Escondidas no Casino e o Grande Prémio da Mesa.
+
 Ganha o jogo quem juntar 10 vitórias e 10 000 moedas, comprar o gesto 6-7 e o fizer primeiro. Nesse momento a sala fecha e as contas que lá estão voltam ao zero. No menu principal também dá para recomeçar a conta à mão, e com 5 000 moedas ou mais fica-se com uma peça para sempre.
 
 ## Correr no computador

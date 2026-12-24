@@ -2,6 +2,7 @@
 import { casino } from './casino.js';
 import { pista, grelha } from './pista.js';
 import { box, cyl, rng, clamp } from './sim.js';
+import { mapaT, zonaT, mapaA, passoAviao, mapaM, passoMota, mapaF, discoR, mapaC, cofreP } from './novos.js';
 const PI = Math.PI, NOF = () => -Infinity;
 const ring = (r, y = 0) => (si, pi, nS, size) => {
   const a = size === 1 && nS > 2 ? (si / nS) * PI * 2 : -PI / 2 + si * PI + (pi - (size - 1) / 2) * 0.5;
@@ -158,6 +159,16 @@ export const GAMES = {
     make: (seed) => { const c = casino(seed); return { R: 20.6, cols: c.cols, casino: c, spd: 6.4, spawn: (si, pi, nS, size) => { if (!si) return { x: 0, y: 0.95, z: 0, yaw: 0 }; const a = pi * 1.05 + seed; return { x: Math.sin(a) * 4, y: 0, z: Math.cos(a) * 4, yaw: a }; }, mark: 'bordo' }; } },
   gp: { name: 'Grande Prémio da Mesa', desc: 'Cinco voltas com o teu próprio carro. Quem tem melhor carro, tem melhor carro!', ctl: 'WASD: conduzir, Espaço: travão de mão', act: null, kind: 'corrida', time: 110, sizes: [1], carros: true, ic: '🏎️',
     make: (seed) => { const L = pista(seed); return { R: 23, centro: 0, cols: L.cols, pista: L, spawn: (si, pi, nS) => grelha(L, (si + seed) % nS), mark: 'relva' }; } },
+  tanques: { name: 'Tanques de Bolso', desc: 'Os tiros fazem ricochete. Quatro acertos e vais pelos ares. A zona encolhe!', ctl: 'Rato: tiro, botão direito: mina', act: 'tanque', kind: 'elim', time: 85, ffa: 6, sizes: [1, 2, 3, 4], ic: '🛡️', hp: 4, body: { r: 0.92, h: 1.5 }, veic: 'tanque', cam: { D: 12.5, H: 1.6, p: -0.72 },
+    make: (seed) => { const m = mapaT(seed); return { R: 20.5, spd: 5.4, acc: 30, sfric: 5, jump: 0, cols: m.cols, caixas: m.cx, dyn: (t, S) => m.cx.map((c, i) => (S?.cx?.[i] ? { ...c, y: -40 } : c)), zona: zonaT, spawn: ring(16.6), mark: 'bordo' }; } },
+  avioes: { name: 'Combate de Papel', desc: 'Aviões de papel com metralhadora e mísseis. Mais abates ganha!', ctl: 'Rato: tiro, W/S: velocidade, botão direito: míssil', act: 'voo', kind: 'pontos', time: 75, ffa: 6, sizes: [1, 2, 3, 4], ic: '✈️', hp: 10, respawn: 2.2, gun: { cd: 0.11, spread: 0.014 }, body: { r: 0.85, h: 1.1 }, veic: 'aviao', cam: { D: 7.6, H: 1.5, p: -0.05, lado: 0 },
+    make: (seed) => ({ R: 21.5, passo: passoAviao, olho: 0.45, cols: mapaA(seed), spawn: (() => { const q = ring(17, 6.5); return (si, pi, nS, size) => { const s = q(si, pi, nS, size); return { ...s, y: 5.5 + ((si + pi) % 3) * 1.5 }; }; })(), mark: 'feltro' }) },
+  rastos: { name: 'Rasto de Néon', desc: 'A tua mota deixa uma parede de luz. Fecha os outros e não toques em nenhuma!', ctl: 'Rato: virar, W: turbo, Espaço: saltar', act: null, kind: 'elim', time: 100, ffa: 8, sizes: [1, 2, 3, 4], ic: '🏍️', body: { r: 0.4, h: 1.3 }, veic: 'mota', cam: { D: 8.2, H: 1.7, p: -0.36 },
+    make: (seed) => ({ R: 20.6, passo: passoMota, cols: mapaM(seed), spawn: ring(16.5), mark: 'neon' }) },
+  magos: { name: 'Duelo de Feiticeiros', desc: 'Bolas de fogo e cartas com feitiços. O chão encolhe para dentro da lava!', ctl: 'Rato: fogo, botão direito: carta', act: 'magia', kind: 'elim', time: 90, ffa: 8, sizes: [1, 2, 3, 4], ic: '🧙', hp: 8, cam: { D: 8.6, H: 1.9, p: -0.32 },
+    make: (seed) => { const c = mapaF(seed); return { floor: NOF, R: 21, below: 'lava', cols: c, dyn: (t) => [cyl(0, 0, 30, -2, 0.02, { m: 'none', bounce: 11.5 }), cyl(0, 0, discoR(t), 0, 0.8, { m: 'ringue' })], spawn: ring(9.5, 0.8) }; } },
+  assalto: { name: 'Assalto ao Cofre', desc: 'Leva as barras de ouro para o teu cofre. Também dá para roubar o dos outros. Cuidado com o segurança!', ctl: 'Rato: empurrar', act: 'push', kind: 'pontos', time: 65, ffa: 6, sizes: [1, 2, 3, 4], ic: '💰',
+    make: (seed) => ({ R: 20.6, cols: mapaC(seed), spawn: (si, pi, nS, size) => { const c = cofreP(si, nS), k = (pi - (size - 1) / 2) * 1.5; return { x: c.x * 0.8 + Math.cos(c.a) * k, y: 0, z: c.z * 0.8 - Math.sin(c.a) * k, yaw: c.a + PI }; }, mark: 'cofre' }) },
   arcos: { name: 'Mochila a Jato', desc: 'Voa pelos arcos dourados. Mais arcos ganha!', ctl: 'Segura ESPAÇO: voar', act: 'push', kind: 'pontos', time: 40, ffa: 8, sizes: [1, 2, 3, 4], ic: '🚀',
     make: () => ({ R: 20, top: 13, jet: true, G: 19, air: 30, spd: 8.5, spawn: ring(12), mark: 'feltro' }) },
 };
@@ -173,7 +184,7 @@ export function makeEnv(id, seed, S) {
 export const SIDE_NAMES = ['Azul', 'Laranja'], SIDE_COLORS = [0x3f86ea, 0xf28a2a];
 
 // multiplicador de velocidade específico do jogo
-export const gameMul = (id, S, idx) => (id === 'escondidas' ? (S?.d?.[idx] ? 0.5 : S?.q === idx ? 1.14 : 1) : S && S.h === idx ? (id === 'raguebi' ? 0.87 : id === 'batata' ? 1.12 : 1) : 1);
+export const gameMul = (id, S, idx) => (id === 'assalto' ? 1 - 0.13 * (S?.c?.[idx] || 0) : id === 'tanques' ? (S?.tb?.[idx] ? 1.5 : 1) : id === 'escondidas' ? (S?.d?.[idx] ? 0.5 : S?.q === idx ? 1.14 : 1) : S && S.h === idx ? (id === 'raguebi' ? 0.87 : id === 'batata' ? 1.12 : 1) : 1);
 export const PED = (i) => { const a = (i / 8) * PI * 2; return { x: Math.sin(a) * 8.6, z: Math.cos(a) * 8.6, a }; };
 export const RRAD = RR;
 export const FFA_COLORS = [0xe2433b, 0x3a7be0, 0xf4c32c, 0x43b04d, 0xf28a2a, 0x8f5be0, 0xf07bb0, 0x35c6d6];

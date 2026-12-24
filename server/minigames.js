@@ -1,13 +1,14 @@
 import { stepBody, separate, stepBall, rayCols, rayBody, raySphere, dirOf, BTN, DT, clamp, angDiff } from '../shared/sim.js';
 import { newCar, baterCarros } from '../shared/sim.js';
 import { DISF, HIDE, procuraT } from '../shared/casino.js';
+import { novos, juntaNovos } from './novos.js';
 import { passoCarro, perto, N as PN, VOLTAS } from '../shared/pista.js';
 import { CARROS } from '../shared/carros.js';
 import { GAMES, makeEnv, laserAngs, laserOn, bolasR, lavaY, hoopPos, goalZ, TG, tileAt, tilePos, inDisc, gameMul, PED, RRAD, sumoR } from '../shared/games.js';
 
 const PI = Math.PI, rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), ri = (n) => Math.floor(Math.random() * n), pick = (a) => a[ri(a.length)];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const E = { bola: 1, oval: 2, alvo: 3, pato: 4, granada: 5, dardo: 6, bala: 7, moeda: 8, cesto: 9 };
+const E = { bola: 1, oval: 2, alvo: 3, pato: 4, granada: 5, dardo: 6, bala: 7, moeda: 8, cesto: 9, ouro: 10, obus: 11, mina: 12, bonus: 13, fogo: 14, missil: 15, carta: 16, guarda: 17, coracao: 18 };
 
 export class Game {
   constructor(room, id, sides, seed) {
@@ -18,7 +19,7 @@ export class Game {
     if (this.def.tiles === undefined) { const e0 = this.def.make(seed); if (e0.tiles === 'pintar') this.S.tiles = Array.from({ length: 256 }, (_, i) => (inDisc(TG.pintar, i, 18.6) ? 9 : 8)); if (e0.tiles === 'placas') this.S.tiles = new Array(288).fill(0); if (e0.tiles === 'cor') { this.S.map = newMap(); this.S.safe = -1; this.S.c = -1; } }
     this.env = makeEnv(id, seed, this.S);
     sides.forEach((s, si) => s.ps.forEach((p, pi) => {
-      p.side = si; p.pi = pi; p.alive = true; p.slip = 0; p.noP = 0; p.hp = this.def.hp || 1; p.cd = 0; p.pcd = 0; p.pts = 0; p.outT = 0; p.dead = 0; p.pressed = false; p.bt = 0; p.bs = {}; p.lastAct = false; p.lastJump = false;
+      p.side = si; p.pi = pi; p.alive = true; p.slip = 0; p.noP = 0; p.hp = this.def.hp || 1; p.cd = 0; p.pcd = 0; p.pts = 0; p.outT = 0; p.dead = 0; p.pressed = false; p.bt = 0; p.bs = {}; p.lastAct = false; p.lastJump = false; p.lastAlt = false; p.body.en = undefined; p.body.bateu = 0;
       const sp = this.env.spawn(si, pi, sides.length, this.size); this.place(p, sp);
       const b = p.body; b.r = this.def.body?.r || 0.42; b.h = this.def.body?.h || 1.7; b.arena = true;
     }));
@@ -48,9 +49,9 @@ export class Game {
   shoot(p, cb) {
     if (p.cd > this.t) return; p.cd = this.t + this.def.gun.cd;
     const b = p.body, sp = this.def.gun.spread, [dx, dy, dz] = dirOf(p.inp.y + rnd(-sp, sp), p.inp.p + rnd(-sp, sp));
-    const ox = b.x, oy = b.y + 1.42, oz = b.z; let best = rayCols(ox, oy, oz, dx, dy, dz, this.env, 60), hit = null;
+    const ox = b.x, oy = b.y + (this.env.olho || 1.42), oz = b.z; let best = rayCols(ox, oy, oz, dx, dy, dz, this.env, 60), hit = null;
     const back = p.bot ? 0 : clamp(this.room.now - (p.inp.rt || this.room.now), 0, 450) / 1000, h = this.hist[Math.max(0, this.hist.length - 1 - Math.round(back / DT))];
-    if (this.def.hp) for (const q of this.foes(p)) { const o = h?.get(q.idx) || q.body, d = rayBody(ox, oy, oz, dx, dy, dz, { x: o.x, y: o.y, z: o.z, r: q.body.r, h: q.body.h }, 0.06); if (d < best) { best = d; hit = q; } }
+    if (this.def.hp) for (const q of this.foes(p)) { const o = h?.get(q.idx) || q.body, d = rayBody(ox, oy, oz, dx, dy, dz, { x: o.x, y: o.y, z: o.z, r: q.body.r, h: q.body.h }, this.id === 'avioes' ? (p.bot ? 0.1 : 0.45) : 0.06); if (d < best) { best = d; hit = q; } }
     const at = p.bot ? 0 : 0.045; // quem joga já vê os alvos na posição em que o tiro chega, só falta o alisar do desenho
     if (!this.def.hp) for (const e of this.ents.values()) { if (e.type !== E.alvo && e.type !== E.pato) continue; const d = raySphere(ox, oy, oz, dx, dy, dz, { x: e.x - e.vx * at, y: e.y - e.vy * at, z: e.z }, e.r + (p.bot ? 0 : 0.28)); if (d < best) { best = d; hit = e; } }
     this.ev('tiro', p.idx, r2(ox + dx * best), r2(oy + dy * best), r2(oz + dz * best), hit?.body ? hit.idx : -1);
@@ -72,10 +73,10 @@ export class Game {
       for (const inp of ins) {
         p.inp = inp; const btn = inp.b; b.gm = gameMul(this.id, this.S, p.idx);
         if (p.gc) { if (!env.frozen && passoCarro(p.gc, btn, env, DT) && !p.tb0) { p.tb0 = 1; this.ev('turbo', p.idx); } if (!p.gc.tb) p.tb0 = 0; if (p.gc.hit > 3 && t > (p.bat || 0)) { p.bat = t + 0.35; this.ev('bate', p.idx, Math.round(p.gc.hit)); } this.doCarro(p); b.pitch = inp.p; b.yaw = inp.y; continue; }
-        stepBody(b, L.preso?.call(this, p) ? 0 : btn, inp.y, env); b.pitch = inp.p; if (b.wasHit) { b.wasHit = false; this.ev('pancada', p.idx); }
-        const act = !!(btn & BTN.ACT), jmp = !!(btn & BTN.JUMP); p.press = act && !p.lastAct; p.jpress = jmp && !p.lastJump; p.lastAct = act; p.lastJump = jmp; p.held = act;
+        b.pitch = inp.p; stepBody(b, L.preso?.call(this, p) ? 0 : btn, inp.y, env); if (b.wasHit) { b.wasHit = false; this.ev('pancada', p.idx); }
+        const act = !!(btn & BTN.ACT), jmp = !!(btn & BTN.JUMP); p.press = act && !p.lastAct; p.jpress = jmp && !p.lastJump; p.lastAct = act; p.lastJump = jmp; p.held = act; { const al = !!(btn & BTN.ALT); p.apress = al && !p.lastAlt; p.lastAlt = al; }
         if (!env.frozen && this.done === null && b.stun <= 0) {
-          if (L.act) { if (act || p.jpress) L.act.call(this, p, b); } else if (this.def.act === 'push' && p.press) this.push(p);
+          if (L.act) { if (act || p.jpress || p.apress) L.act.call(this, p, b); } else if (this.def.act === 'push' && p.press) this.push(p);
         }
         if (p.dead || !p.alive) break;
       }
@@ -83,7 +84,7 @@ export class Game {
       if (env.fallY && b.y < env.fallY) { if (this.def.kind === 'corrida') L.fell.call(this, p, b); else if (this.def.lives && p.hp > 1) { p.hp--; this.dirty = true; this.ev('splash', r2(b.x), r2(b.z)); this.ev('dano', p.idx, p.idx, p.hp); const s = env.spawn(p.side, p.pi, this.sides.length, this.size); this.place(p, { ...s, x: s.x * 0.6, z: s.z * 0.6, y: s.y + 1.5 }); } else if (this.def.kind === 'elim') this.out(p, env.below); }
     }
     const lv = this.live(); if (this.id === 'gp') { for (let i = 0; i < lv.length; i++) for (let j = 0; j < i; j++) { const a = lv[i].gc, c = lv[j].gc, f = baterCarros(a, c, CARROS[a.k].m, CARROS[c.k].m); if (f > 3 && t > (lv[i].bat || 0)) { lv[i].bat = t + 0.35; this.ev('bate', lv[i].idx, Math.round(f)); } } for (const p of lv) this.doCarro(p); } else
-    for (let i = 0; i < lv.length; i++) for (let j = 0; j < i; j++) { const v = separate(lv[i].body, lv[j].body, env); if (v > 5 && env.bump) this.ev('toque', lv[i].idx, lv[j].idx, Math.round(v)); }
+    if (this.def.veic !== 'mota' && this.def.veic !== 'aviao') for (let i = 0; i < lv.length; i++) for (let j = 0; j < i; j++) { const v = separate(lv[i].body, lv[j].body, env); if (v > 5 && env.bump) this.ev('toque', lv[i].idx, lv[j].idx, Math.round(v)); }
     if (this.def.gun && this.def.hp) { const m = new Map(); for (const p of lv) m.set(p.idx, { x: p.body.x, y: p.body.y, z: p.body.z }); this.hist.push(m); if (this.hist.length > 18) this.hist.shift(); }
     if (t >= 0 && !(this.done !== null && this.def.kind !== 'elim')) L.tick?.call(this, t);
     if (this.done === null && t > 0) {
@@ -135,10 +136,12 @@ function gunBot(g, p, b, err, miss) {
 }
 const newMap = () => { const m = new Array(64); for (;;) { const blk = Array.from({ length: 16 }, () => ri(4)); if ([0, 1, 2, 3].some((c) => blk.filter((x) => x === c).length < 2)) continue; for (let i = 0; i < 64; i++) m[i] = Math.random() < 0.15 ? ri(4) : blk[(i >> 4) * 4 + ((i & 7) >> 1)]; return m; } };
 
+juntaNovos(Game);
+const LOGIC = novos({ E, go, act, hop, wander, aimAt, r2, rnd, ri, pick, dist });
 function ballGame(type) { return function () { this.ball = this.spawn(type, { x: 0, y: 3, z: 0, r: type === 1 ? 0.7 : 0.5 }); this.S.fr = 0; if (type === 2) this.S.h = -1; }; }
 function kickoff(g) { g.S.fr = g.t + 2.1; g.dirty = true; g.sides.forEach((s, si) => s.ps.forEach((p, pi) => g.place(p, g.env.spawn(si, pi, 2, g.size)))); if (g.S.h !== undefined) g.S.h = -1; if (g.ball) g.del(g.ball); g.ball = g.spawn(g.ballType, { x: 0, y: 3, z: 0, r: g.ballType === 1 ? 0.7 : 0.5 }); }
 
-const LOGIC = {
+Object.assign(LOGIC, {
   // um procura, os outros escondem-se; basta um escapar para ganharem os escondidos
   escondidas: {
     init() { this.S.q = this.sides[0].ps[0].idx; this.S.d = {}; this.S.hide = HIDE; this.limit = this.S.lim = HIDE + procuraT(this.sides[1].ps.length); this.ass = HIDE + 9; this.dirty = true; },
@@ -365,5 +368,5 @@ const LOGIC = {
     tick() { for (const p of this.live()) { const b = p.body; this.S.rings.forEach((R, i) => { if (Math.hypot(b.x - R[0], b.y + 0.9 - R[1], b.z - R[2]) < 1.75) { this.ev('arco', p.idx, ...R.slice(0, 3)); this.S.rings[i] = this.L.nr(); this.add(p); } }); } },
     bot(p, b) { const s = p.bs; if (!s.R || !this.S.rings.includes(s.R)) { let bd = 1e9; for (const R of this.S.rings) { const d = Math.hypot(b.x - R[0], b.y - R[1], b.z - R[2]) + rnd(5); if (d < bd) { bd = d; s.R = R; } } } go(p, s.R[0], s.R[2], 0.5); if (b.y + 0.9 + b.vy * 0.25 < s.R[1]) p.inp.b |= BTN.JUMP; },
   },
-};
+});
 const ped = (b) => { if (b.y < 2.5) return -1; for (let i = 0; i < 8; i++) { const q = PED(i); if (Math.hypot(b.x - q.x, b.z - q.z) < 2.65) return i; } return -1; };

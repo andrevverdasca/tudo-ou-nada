@@ -5,6 +5,7 @@ import { Doll } from './doll.js';
 import { piece, resetSeed, sniper, paintGun, bigChip, CHIP } from './props.js';
 import * as MO from './modelos.js';
 import { cenario, circuito } from './casino.js';
+import { OBJ5, animaEnt, cena, meteoro } from './novos.js';
 const PI = Math.PI, W = 1024, U = W / 44; // px por unidade
 const css = (c) => '#' + new V.Color(c).getHexString();
 const felt = (c, base, n = 9000) => { c.fillStyle = base; c.fillRect(0, 0, W, W); for (let i = 0; i < n; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`; c.fillRect(Math.random() * W, Math.random() * W, 3, 1.5); } };
@@ -22,6 +23,8 @@ const FLOOR = {
   madeira: (c) => { for (let i = 0; i < 24; i++) { c.fillStyle = i % 2 ? '#d39a5c' : '#c88d50'; c.fillRect(i * 43, 0, 43, W); c.fillStyle = 'rgba(80,40,10,.25)'; c.fillRect(i * 43, 0, 2, W); } c.translate(W / 2, W / 2); c.strokeStyle = '#fff6e2'; c.lineWidth = 7; c.beginPath(); c.arc(0, 9 * U, 5 * U, 0, 7); c.stroke(); },
   corda: (c) => { FLOOR.relva(c); c.translate(W / 2, W / 2); c.fillStyle = '#6b4a2e'; c.beginPath(); c.ellipse(0, 0, 2 * U, 4.5 * U, 0, 0, 7); c.fill(); c.fillStyle = '#4f3520'; c.beginPath(); c.ellipse(0, 0, 1.5 * U, 3.9 * U, 0, 0, 7); c.fill(); for (const s of [-1, 1]) { c.fillStyle = css(SIDE_COLORS[s < 0 ? 0 : 1]) + '66'; c.fillRect(s < 0 ? -20 * U : 2.4 * U, -3 * U, 17.6 * U, 6 * U); } },
   para: (c) => { FLOOR.relva(c); c.translate(W / 2, W / 2); c.fillStyle = '#e8d7a8'; c.fillRect(-11 * U, -19 * U, 22 * U, 38 * U); for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#222' : '#fff'; c.fillRect((-11 + i) * U, (16.4 + j) * U, U, U); } c.fillStyle = '#e2433b'; c.fillRect(-11 * U, -15.6 * U, 22 * U, 0.3 * U); },
+  neon: (c) => { felt(c, '#12122a', 9000); c.translate(W / 2, W / 2); const G = c.createRadialGradient(0, 0, 40, 0, 0, 500); G.addColorStop(0, 'rgba(90,60,200,.45)'); G.addColorStop(1, 'rgba(10,8,30,.2)'); c.fillStyle = G; c.fillRect(-W / 2, -W / 2, W, W); c.strokeStyle = 'rgba(90,150,255,.34)'; c.lineWidth = 2.5; for (let i = -12; i <= 12; i++) { c.beginPath(); c.moveTo(i * 44, -W / 2); c.lineTo(i * 44, W / 2); c.moveTo(-W / 2, i * 44); c.lineTo(W / 2, i * 44); c.stroke(); } c.shadowBlur = 24; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '150px serif'; for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; c.strokeStyle = c.shadowColor = ['#ff4a7a', '#4ad8ff', '#ff4a7a', '#4ad8ff'][i]; c.lineWidth = 5; c.strokeText('♥♠♦♣'[i], Math.sin(a) * 250, Math.cos(a) * 250); } c.strokeStyle = c.shadowColor = '#b98aff'; for (const r of [470, 110]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); } },
+  cofre: (c) => { felt(c, '#8a1c2c', 14000); c.translate(W / 2, W / 2); for (let i = 0; i < 24; i++) { c.save(); c.rotate((i / 24) * PI * 2); c.fillStyle = i % 2 ? 'rgba(255,215,130,.13)' : 'rgba(40,0,10,.18)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 500, -PI / 24, PI / 24); c.fill(); c.restore(); } c.strokeStyle = '#f0c766'; for (const [r, l] of [[488, 7], [474, 3], [150, 6], [92, 4]]) { c.lineWidth = l; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); } c.fillStyle = 'rgba(240,199,102,.75)'; c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 12; i++) { c.save(); c.rotate((i / 12) * PI * 2); c.fillText('♦♠♥♣'[i % 4], 0, -270); c.restore(); } },
   agua: (c) => { c.fillStyle = '#2f9fd6'; c.fillRect(0, 0, W, W); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 5; for (let i = 0; i < 150; i++) { const x = Math.random() * W, y = Math.random() * W; c.beginPath(); c.arc(x, y, 12 + Math.random() * 26, 0.3, 2.4); c.stroke(); } },
   lava: (c) => { c.fillStyle = '#f0560f'; c.fillRect(0, 0, W, W); for (let i = 0; i < 260; i++) { c.fillStyle = ['#ffb21c', '#d93a08', '#ff7a14', '#ffdc4a'][i % 4]; c.globalAlpha = 0.75; c.beginPath(); c.ellipse(Math.random() * W, Math.random() * W, 14 + Math.random() * 60, 8 + Math.random() * 24, Math.random() * 3, 0, 7); c.fill(); } c.globalAlpha = 1; },
 };
@@ -33,10 +36,10 @@ const TM = {}, tileMat = (T, s) => (TM[T] ??= (() => { // quadrados com desenho 
 const Q = new V.Quaternion(), UP = new V.Vector3(0, 1, 0), tv = new V.Vector3(), O = new V.Object3D(), cc = new V.Color();
 const model = {
   bola: MO.bola, oval: MO.oval, alvo: MO.alvo, pato: MO.pato, granada: MO.granada, dardo: MO.dardo, bala: MO.bala, moeda: MO.moeda, cesto: MO.cesto, batata: MO.batata,
-  arma: paintGun, sniper,
+  arma: paintGun, sniper, ...OBJ5,
 };
-export const makeModel = (k, a) => model[k](a);
-const ETYPE = { 1: 'bola', 2: 'oval', 3: 'alvo', 4: 'pato', 5: 'granada', 6: 'dardo', 7: 'bala', 8: 'moeda', 9: 'cesto' };
+export const makeModel = (k, a, info) => model[k](a, info);
+const ETYPE = { 1: 'bola', 2: 'oval', 3: 'alvo', 4: 'pato', 5: 'granada', 6: 'dardo', 7: 'bala', 8: 'moeda', 9: 'cesto', 10: 'ouro', 11: 'obus', 12: 'mina', 13: 'bonus', 14: 'fogo', 15: 'missil', 16: 'carta', 17: 'guarda', 18: 'coracao' };
 
 export class Arena {
   constructor(scene) {
@@ -45,7 +48,7 @@ export class Arena {
     this.stuff = new V.Group(); this.g.add(this.stuff); this.ents = new Map(); this.dyn = []; this.x = {}; this.clear();
   }
   setFloor(k) { this.floor.material = floorMat(k); this.floor.material.side = V.DoubleSide; }
-  clear() { this.x?.robo?.free(); for (const o of [...this.stuff.children]) { this.stuff.remove(o); o.traverse((m) => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); }); } this.ents.clear(); this.dyn = []; this.x = {}; this.id = null; this.floor.position.y = 0.01; this.setFloor('base'); }
+  clear() { this.x?.robo?.free(); for (const e of this.ents?.values() || []) e.o.userData.d?.free(); for (const o of [...this.stuff.children]) { this.stuff.remove(o); o.traverse((m) => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); }); } this.ents.clear(); this.dyn = []; this.x = {}; this.id = null; this.floor.position.y = 0.01; this.setFloor('base'); }
   col(c) { return piece(c); }
   setGame(id, env, S, info) {
     this.clear(); this.id = id; this.env = env; this.S = S; this.info = info; resetSeed(info.seed % 50); const d = GAMES[id], st = this.stuff, x = this.x; if (env.mark) this.setFloor(env.mark); if (env.below) this.setFloor(env.below === 'agua' ? 'agua' : 'lava'); if (env.below === 'lavasobe') { this.setFloor(env.mark); x.lava = new V.Mesh(new V.CircleGeometry(ARENA_R - 0.1, 60), floorMat('lava')); x.lava.rotation.x = -PI / 2; st.add(x.lava); }
@@ -66,6 +69,7 @@ export class Arena {
     if (id === 'moeda') { const o = new V.Group(); o.add(new B().add(g.cyl(1.7, 1.7, 0.28, 48), 0xe3a71c, 0, 0, 0, 0, 0, 0, 1, 1, 1, 'metal').add(g.cyl(1.4, 1.4, 0.02, 40), SIDE_COLORS[0], 0, 0.15, 0).add(g.cyl(1.4, 1.4, 0.02, 40), SIDE_COLORS[1], 0, -0.15, 0).add(g.sph(0.25), 0xfff8ea, 0.45, 0.17, -0.3, 0, 0, 0, 1, 0.2, 1).add(g.sph(0.25), 0xfff8ea, -0.45, 0.17, -0.3, 0, 0, 0, 1, 0.2, 1).add(g.tor(0.65, 0.08, 6, 20, PI), 0xfff8ea, 0, 0.17, 0.1, PI / 2, 0, 0, 1, 1, 0.4).add(g.star(0.9, 0.04), 0xfff8ea, 0, -0.17, 0, PI / 2).build()); o.position.y = 1.2; x.coin = add(o); }
     if (id === 'corrida') { const f = env.obby.fin, b = new B(); b.at(f.x, f.y + 0.4, f.z, f.yaw); for (const s of [-1, 1]) b.add(g.cyl(0.14, 0.14, 4.2, 10), 0xe2433b, 0, 2.1, s * 2.7, 0, 0, 0, 1, 1, 1, 'plain'); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) b.add(g.box(0.1, 0.45, 0.45), (i + j) % 2 ? 0x2a1e2b : 0xfffdf6, 0, 3.6 + j * 0.45, -2.5 + i * 0.45); add(b.build()); const q = new B(); env.obby.check.forEach((c, i) => { if (!i) return; const o = Math.hypot(c.x, c.z), k = (o + 1.9) / o; q.add(g.cyl(0.05, 0.05, 2, 8), 0xffffff, c.x * k, c.y + 0.9, c.z * k, 0, 0, 0, 1, 1, 1, 'plain').add(g.cone(0.3, 0.7, 3), 0x43b04d, c.x * k, c.y + 1.6, c.z * k, 0, 0, PI / 2, 1, 1, 0.12); }); if (env.obby.check.length > 1) add(q.build()); }
     if (id === 'ppt') { x.h = [-1, 1].map((s) => { const m = add(new V.Mesh(new V.PlaneGeometry(2.2, 2.2), new V.MeshBasicMaterial({ transparent: true, depthTest: false }))); m.position.set(s * 2.2, 3.9, 0); m.renderOrder = 6; m.visible = false; return m; }); x.ht = ['✊', '✋', '✌️'].map((e) => canvasTex(256, 256, (c) => { c.font = '190px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, 128, 140); })); }
+    x.cena = cena(id, env, S, info, add); x.met = [];
     if (env.casino) add(cenario(env.casino)); if (env.pista) add(circuito(env.pista, info.seed));
     if (d.act === 'throw' && !x.aim) { x.aim = add(new V.InstancedMesh(new V.SphereGeometry(0.11, 8, 6), new V.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), 22)); x.aim.frustumCulled = false; x.aim.count = 0; }
   }
@@ -82,10 +86,11 @@ export class Arena {
   }
   ent(a) { // [id,tipo,x,y,z,vx,vy,vz,a]
     let e = this.ents.get(a[0]); const now = performance.now(); if (e && e.a !== a[8] && a[1] !== 7 && a[1] !== 6) { this.stuff.remove(e.o); e = null; }
-    if (!e) { const o = makeModel(ETYPE[a[1]], a[8]); if (a[1] === 1) o.scale.setScalar(0.7); if (a[1] === 2) o.scale.setScalar(0.62); e = { id: a[0], o, k: a[1], a: a[8], p: new V.Vector3(a[2], a[3], a[4]).multiplyScalar(0.01), v: new V.Vector3(), n: 0, t: now }; o.position.copy(e.p); this.stuff.add(o); this.ents.set(a[0], e); }
+    if (!e) { const o = makeModel(ETYPE[a[1]], a[8], this.info); if (a[1] === 1) o.scale.setScalar(0.7); if (a[1] === 2) o.scale.setScalar(0.62); e = { id: a[0], o, k: a[1], a: a[8], p: new V.Vector3(a[2], a[3], a[4]).multiplyScalar(0.01), v: new V.Vector3(), n: 0, t: now }; o.position.copy(e.p); this.stuff.add(o); this.ents.set(a[0], e); }
     e.sx = a[2] / 100; e.sy = a[3] / 100; e.sz = a[4] / 100; e.v.set(a[5] / 100, a[6] / 100, a[7] / 100); e.t = now; e.a = a[8]; return e;
   }
-  kill(id) { const e = this.ents.get(id); if (e) { this.stuff.remove(e.o); e.o.traverse((m) => m.geometry && m.geometry.dispose()); this.ents.delete(id); } }
+  meteoro(px, z, T) { this.x.met?.push(meteoro(this.stuff, px, z, T, this.fx)); }
+  kill(id) { const e = this.ents.get(id); if (e) { this.stuff.remove(e.o); e.o.userData.d?.free(); e.o.traverse((m) => m.geometry && !m.userData.shared && m.geometry.dispose()); this.ents.delete(id); } }
   update(dt, t, now, lead) {
     this.t = t; const x = this.x, S = this.S, st = performance.now() / 1000; if (!this.id) return; const env = this.env, T = Math.max(0, t);
     if (env.dyn) { env.dyn(T, S).forEach((c, i) => { const m = this.dyn[i]; if (!m) return; if (c.k === 1) { m.scale.set(c.r, 1, c.r); m.position.set(c.x, (c.y0 + c.y1) / 2, c.z); } else { m.position.set(c.x, c.y, c.z); m.rotation.y = c.yaw; } }); }
@@ -93,8 +98,9 @@ export class Arena {
     if (x.im) this.tiles(dt);
     for (const e of this.ents.values()) {
       const age = Math.min(0.22, (now - e.t) / 1000 + lead), gx = e.sx + e.v.x * age, gz = e.sz + e.v.z * age, still = e.k === 6 && e.a === 1; let gy = e.sy + (still ? 0 : e.v.y * age); if (still) { tv.set(e.sx, e.sy, e.sz); } else tv.set(gx, Math.max(gy, e.k === 1 ? 0.7 : e.k === 2 ? 0.5 : -9), gz); const far = e.p.distanceToSquared(tv) > 16; if (far) e.p.copy(tv); else e.p.lerp(tv, 1 - Math.exp(-28 * dt)); const o = e.o, sp = Math.hypot(e.v.x, e.v.z); o.position.copy(e.p);
-      if (e.k === 1 || e.k === 9 || e.k === 5) { if (sp > 0.2) { tv.set(e.v.z / sp, 0, -e.v.x / sp); Q.setFromAxisAngle(tv, (sp * dt) / (e.k === 1 ? 0.7 : 0.4)); o.quaternion.premultiply(Q); } } else if (e.k === 2) { o.rotation.set(st * sp * 0.6, Math.atan2(e.v.x, e.v.z), 0); } else if (e.k === 6) { tv.copy(e.v).normalize(); if (tv.lengthSq() > 0.1) o.quaternion.setFromUnitVectors(O.up.set(0, 0, 1), tv); O.up.set(0, 1, 0); } else if (e.k === 8) o.rotation.y = st * 3 + e.id; else if (e.k === 4) { o.rotation.set(0, e.v.x > 0 ? PI / 2 : -PI / 2, Math.sin(st * 9 + e.id) * 0.15); } else if (e.k === 7) { o.visible = e.a === 0; }
+      if (e.k === 1 || e.k === 9 || e.k === 5) { if (sp > 0.2) { tv.set(e.v.z / sp, 0, -e.v.x / sp); Q.setFromAxisAngle(tv, (sp * dt) / (e.k === 1 ? 0.7 : 0.4)); o.quaternion.premultiply(Q); } } else if (e.k === 2) { o.rotation.set(st * sp * 0.6, Math.atan2(e.v.x, e.v.z), 0); } else if (e.k === 6) { tv.copy(e.v).normalize(); if (tv.lengthSq() > 0.1) o.quaternion.setFromUnitVectors(O.up.set(0, 0, 1), tv); O.up.set(0, 1, 0); } else if (e.k === 8) o.rotation.y = st * 3 + e.id; else if (e.k === 4) { o.rotation.set(0, e.v.x > 0 ? PI / 2 : -PI / 2, Math.sin(st * 9 + e.id) * 0.15); } else if (e.k === 7) { o.visible = e.a === 0; } else if (e.k > 9) animaEnt(e, dt, st, this.fx);
     }
+    x.cena?.(dt, t, st, T); if (x.met) x.met = x.met.filter((f) => !f(dt));
     if (x.goals) { const z = goalZ(T); for (const o of x.goals) o.position.z = z; }
     if (x.beams) { const A = laserAngs(T); x.turret.rotation.y = A[0]; x.beams.forEach((o, i) => { o.visible = A[i] !== undefined && t > -1; if (o.visible) { o.rotation.y = A[i]; const on = laserOn(T, i); o.children[0].visible = on; o.children[1].material.opacity = on ? 0.62 + Math.sin(st * 30) * 0.12 : 0.16 + Math.sin(st * 20) * 0.08; } }); }
     if (x.can) for (const c of x.can) { c.w = Math.max(0, c.w - dt); const k = c.w > 0 ? 1 + Math.sin(st * 60) * 0.05 + (0.6 - c.w) * 0.25 : 1; c.o.scale.set(k, k, 1 / k); c.k = Math.max(0, (c.k || 0) - dt * 3); c.o.position.z = 18.2 + c.k; }

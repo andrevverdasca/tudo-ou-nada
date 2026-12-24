@@ -11,7 +11,7 @@ const ri = (n) => Math.floor(Math.random() * n), pick = (a) => a[ri(a.length)], 
 const BOT_NAMES = ['Zé Trapo', 'Tia Lã', 'Botões', 'Novelo', 'Dona Linha', 'Alfinete', 'Croché', 'Pantufa', 'Feltro', 'Dedal', 'Tricô', 'Fiapo'];
 const T = { livre: 30, aposta: 16, fim: 7.5, roleta: 20, gira: 8.5, fimroleta: 5 };
 export const MAX = 12, PREMIO = 40, PARTICIPA = 10, NUGGET = 250;
-const NUG_JOGOS = ['alvos', 'patos', 'ppt', 'moeda', 'corda', 'cestos']; // aqui as pernas não fazem falta
+const NUG_JOGOS = ['alvos', 'patos', 'ppt', 'moeda', 'corda', 'cestos', 'tanques', 'avioes', 'rastos']; // aqui as pernas não fazem falta
 
 export class Room {
   constructor(code) {
