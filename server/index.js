@@ -56,6 +56,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => { ws.room?.leave(ws); ws.room = null; });
 });
 setInterval(() => { for (const ws of wss.clients) ws.n = 0; }, 1000);
+let nl = -1; setInterval(() => { let n = 0; for (const r of rooms.values()) n += r.humans().length; if (n !== nl) console.log('LIGADOS', nl = n); }, 30000); // para só atualizar quando não está ninguém a jogar
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 20000);
 let last = performance.now(), acc = 0; const STEP = 1000 / 30;
 setInterval(() => {

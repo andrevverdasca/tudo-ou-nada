@@ -46,5 +46,13 @@ for (const b of BENCHES) WCOLS.push(box(b.x, 0.26, b.z, 1.1, 0.26, 0.32, b.yaw))
 for (const l of LAMPS) WCOLS.push(cyl(l.x, l.z, 0.16, 0, 4));
 for (const p of PADS) WCOLS.push(cyl(p.x, p.z, 1.5, 0, 0.5, { bounce: p.b }));
 for (const c of CRATES) WCOLS.push(box(c.x, c.h / 2, c.z, c.hx, c.h / 2, c.hz, c.yaw));
+// telhados com a inclinação das telhas, chaminés, toldos que fazem de trampolim e copas onde se salta
+export const TEL = 0.4115, CUME = 6.24;
+for (const s of SHOPS) {
+  const c = Math.cos(s.yaw), n = Math.sin(s.yaw), P = (u, v) => [s.x + c * u + n * v, s.z - n * u + c * v], [hx, hz] = P(2.9, -0.8), [tx, tz] = P(0, 3.25);
+  WCOLS.push(box(s.x, CUME - 0.75, s.z, 5.1, 0.75, 2.9, s.yaw, { tel: TEL, ghost: true }), box(hx, 6.2, hz, 0.42, 0.75, 0.42, s.yaw), box(tx, 3.4, tz, 3.4, 0.07, 1.12, s.yaw, { ramp: 0.376, bounce: 11, ghost: true }));
+}
+for (const t of TREES) { const y = t.pot ? 0.6 : 0, s = t.s; if (t.k === 2) WCOLS.push(cyl(t.x, t.z, 0.8 * s, 0.4 * s, 3.4 * s), cyl(t.x, t.z, 0.5 * s, 3 * s, 5.3 * s, { bounce: 9 })); else WCOLS.push(cyl(t.x, t.z, 1.55 * s, y + 2.6 * s, y + 4.35 * s, { bounce: 9 })); }
+export const telhadoY = (x, z) => { for (const s of SHOPS) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), u = (x - s.x) * c - (z - s.z) * n, v = (x - s.x) * n + (z - s.z) * c; if (Math.abs(u) < 5.3 && Math.abs(v) < 3.1) return CUME - TEL * Math.abs(v); } return 0; };
 export const WORLD_ENV = { cols: WCOLS, R: WORLD_R, spd: 7.2 };
 export const seatOf = (i, n) => { const a = (i / Math.max(n, 1)) * Math.PI * 2; return { x: Math.sin(a) * SEAT_R, z: Math.cos(a) * SEAT_R, yaw: a + Math.PI }; };

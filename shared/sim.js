@@ -47,6 +47,7 @@ function relate(b, c) {
   const ax = Math.abs(lx), az = Math.abs(lz);
   if (ax >= c.hx + b.r || az >= c.hz + b.r) return false;
   tmp.top = c.y + c.hy; tmp.bot = c.y - c.hy;
+  if (c.tel || c.ramp) { const q = clamp(lz, -c.hz, c.hz), d = (c.ramp || 0) * q; tmp.top -= (c.tel || 0) * Math.abs(q) + d; tmp.bot -= d; } // telhado de duas águas ou toldo
   let nlx, nlz, pen;
   const qx = clamp(lx, -c.hx, c.hx), qz = clamp(lz, -c.hz, c.hz);
   const ex = lx - qx, ez = lz - qz, ed = Math.hypot(ex, ez);
