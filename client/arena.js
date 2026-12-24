@@ -4,6 +4,7 @@ import { GAMES, TG, tilePos, inDisc, CORES, laserAngs, laserOn, lavaY, hoopPos, 
 import { Doll } from './doll.js';
 import { piece, resetSeed, sniper, paintGun, bigChip, CHIP } from './props.js';
 import * as MO from './modelos.js';
+import { cenario, circuito } from './casino.js';
 const PI = Math.PI, W = 1024, U = W / 44; // px por unidade
 const css = (c) => '#' + new V.Color(c).getHexString();
 const felt = (c, base, n = 9000) => { c.fillStyle = base; c.fillRect(0, 0, W, W); for (let i = 0; i < n; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`; c.fillRect(Math.random() * W, Math.random() * W, 3, 1.5); } };
@@ -65,6 +66,7 @@ export class Arena {
     if (id === 'moeda') { const o = new V.Group(); o.add(new B().add(g.cyl(1.7, 1.7, 0.28, 48), 0xe3a71c, 0, 0, 0, 0, 0, 0, 1, 1, 1, 'metal').add(g.cyl(1.4, 1.4, 0.02, 40), SIDE_COLORS[0], 0, 0.15, 0).add(g.cyl(1.4, 1.4, 0.02, 40), SIDE_COLORS[1], 0, -0.15, 0).add(g.sph(0.25), 0xfff8ea, 0.45, 0.17, -0.3, 0, 0, 0, 1, 0.2, 1).add(g.sph(0.25), 0xfff8ea, -0.45, 0.17, -0.3, 0, 0, 0, 1, 0.2, 1).add(g.tor(0.65, 0.08, 6, 20, PI), 0xfff8ea, 0, 0.17, 0.1, PI / 2, 0, 0, 1, 1, 0.4).add(g.star(0.9, 0.04), 0xfff8ea, 0, -0.17, 0, PI / 2).build()); o.position.y = 1.2; x.coin = add(o); }
     if (id === 'corrida') { const f = env.obby.fin, b = new B(); b.at(f.x, f.y + 0.4, f.z, f.yaw); for (const s of [-1, 1]) b.add(g.cyl(0.14, 0.14, 4.2, 10), 0xe2433b, 0, 2.1, s * 2.7, 0, 0, 0, 1, 1, 1, 'plain'); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) b.add(g.box(0.1, 0.45, 0.45), (i + j) % 2 ? 0x2a1e2b : 0xfffdf6, 0, 3.6 + j * 0.45, -2.5 + i * 0.45); add(b.build()); const q = new B(); env.obby.check.forEach((c, i) => { if (!i) return; const o = Math.hypot(c.x, c.z), k = (o + 1.9) / o; q.add(g.cyl(0.05, 0.05, 2, 8), 0xffffff, c.x * k, c.y + 0.9, c.z * k, 0, 0, 0, 1, 1, 1, 'plain').add(g.cone(0.3, 0.7, 3), 0x43b04d, c.x * k, c.y + 1.6, c.z * k, 0, 0, PI / 2, 1, 1, 0.12); }); if (env.obby.check.length > 1) add(q.build()); }
     if (id === 'ppt') { x.h = [-1, 1].map((s) => { const m = add(new V.Mesh(new V.PlaneGeometry(2.2, 2.2), new V.MeshBasicMaterial({ transparent: true, depthTest: false }))); m.position.set(s * 2.2, 3.9, 0); m.renderOrder = 6; m.visible = false; return m; }); x.ht = ['✊', '✋', '✌️'].map((e) => canvasTex(256, 256, (c) => { c.font = '190px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, 128, 140); })); }
+    if (env.casino) add(cenario(env.casino)); if (env.pista) add(circuito(env.pista, info.seed));
     if (d.act === 'throw' && !x.aim) { x.aim = add(new V.InstancedMesh(new V.SphereGeometry(0.11, 8, 6), new V.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), 22)); x.aim.frustumCulled = false; x.aim.count = 0; }
   }
   tiles(dt, force) {

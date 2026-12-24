@@ -72,10 +72,14 @@ export async function login(name, pin, backup, mode) {
   p = fix({ k, h, name, money: START_MONEY, items: [], eq: { col: cols[Math.floor(Math.random() * cols.length)] }, parts: {}, st: {} }); save(p);
   return { p, novo: true };
 }
+// conta de volta ao início: fica o nome, o PIN, a cor e as coroas
+export const PERM_MIN = 5000, podePerm = (p, id) => !!ITEMS[id] && ITEMS[id].p > 0 && !['carro'].includes(ITEMS[id].slot) && id !== 'emote:seis7' && !(p.st.perm || []).includes(id);
+export function limpa(p) { const perm = p.st?.perm || []; p.money = START_MONEY; p.items = [...perm]; p.parts = {}; p.eq = { col: ITEMS['col:' + p.eq?.col]?.p === 0 ? p.eq.col : 'azul' }; p.st = { ...(p.st?.finais ? { finais: p.st.finais } : null), ...(perm.length ? { perm } : null) }; return fix(p); }
 function fix(p) {
   p.items = (p.items || []).filter((i) => ITEMS[i]); p.eq ||= {}; p.parts ||= {};
   for (const s in p.eq) { const id = s + ':' + p.eq[s]; if (!ITEMS[id] || (ITEMS[id].p > 0 && !p.items.includes(id))) delete p.eq[s]; }
   for (const k in p.parts) if (!PARTS[k]) delete p.parts[k];
+  if (p.st?.perm) { p.st.perm = [...new Set(p.st.perm)].filter((i) => ITEMS[i]); for (const i of p.st.perm) if (!p.items.includes(i)) p.items.push(i); }
   p.st = { jogos: 0, vit: 0, ganho: 0, perdido: 0, max: p.money, ops: 0, ...p.st };
   p.money = Math.max(0, Math.floor(p.money || 0)); return p;
 }

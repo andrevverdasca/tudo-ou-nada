@@ -2,7 +2,9 @@
 
 Party game 3D no browser, até 12 jogadores. Toda a gente à volta de uma mesa de póquer no meio de uma vila. Em cada ronda calham alguns ao acaso, encolhem e jogam um minijogo em cima da mesa, em 1x1 até 4x4 ou todos contra todos. O resto aposta. De 4 em 4 rondas há roleta.
 
-As moedas gastam-se nas lojas da vila. Quem ficar liso vende itens nos Penhores ou partes do corpo na Clínica Dr. Remendo. Dá para as ter de volta com operação plástica, mas ficam sempre com ar de remendo.
+As moedas gastam-se nas lojas da vila. Quem ficar liso vende itens nos Penhores ou partes do corpo na Clínica Dr. Remendo. Dá para as ter de volta com operação plástica, mas ficam sempre com ar de remendo. Quem ficar sem pernas, sem um braço e com menos de 250 moedas joga todas as rondas até ganhar uma.
+
+Ganha o jogo quem juntar 10 vitórias e 10 000 moedas, comprar o gesto 6-7 e o fizer primeiro. Nesse momento a sala fecha e as contas que lá estão voltam ao zero. No menu principal também dá para recomeçar a conta à mão, e com 5 000 moedas ou mais fica-se com uma peça para sempre.
 
 ## Correr no computador
 

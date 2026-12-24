@@ -1,4 +1,6 @@
 // Definições dos minijogos e arenas. Tudo o que é função do tempo é igual no servidor e no cliente.
+import { casino } from './casino.js';
+import { pista, grelha } from './pista.js';
 import { box, cyl, rng, clamp } from './sim.js';
 const PI = Math.PI, NOF = () => -Infinity;
 const ring = (r, y = 0) => (si, pi, nS, size) => {
@@ -152,11 +154,16 @@ export const GAMES = {
     make: (seed) => ({ R: 18, cols: covers(seed + 1, 3, 13).slice(0, -1), pushK: 1.1, spawn: ring(13), mark: 'feltro' }) },
   cestos: { name: 'Lançamentos ao Cesto', desc: 'Encesta nas tabelas em movimento. A do fundo vale 3!', ctl: 'Rato: lançar (aponta mais alto)', act: 'throw', kind: 'pontos', time: 40, ffa: 6, sizes: [1, 2, 3, 4], ic: '🏀', cd: 0.7,
     make: () => ({ wall: [16, 16], cols: [...field(16, 16), box(0, 0.4, -2.5, 16, 0.4, 0.3, 0, { m: 'madeira' }), box(0, 3, -2.5, 16, 3, 0.2, 0, { m: 'none', soft: 1, ghost: 1 })], spawn: row(-7, 3), mark: 'madeira' }) },
+  escondidas: { name: 'Escondidas no Casino', desc: 'Um procura, os outros escondem-se ou disfarçam-se. Se um escapar, ganham os escondidos!', ctl: 'Rato: apanhar, ou mudar de disfarce', act: 'esc', kind: 'elim', time: 90, sizes: [1], esc: true, ic: '🙈',
+    make: (seed) => { const c = casino(seed); return { R: 20.6, cols: c.cols, casino: c, spd: 6.4, spawn: (si, pi, nS, size) => { if (!si) return { x: 0, y: 0.95, z: 0, yaw: 0 }; const a = pi * 1.05 + seed; return { x: Math.sin(a) * 4, y: 0, z: Math.cos(a) * 4, yaw: a }; }, mark: 'bordo' }; } },
+  gp: { name: 'Grande Prémio da Mesa', desc: 'Cinco voltas com o teu próprio carro. Quem tem melhor carro, tem melhor carro!', ctl: 'WASD: conduzir, Espaço: travão de mão', act: null, kind: 'corrida', time: 110, sizes: [1], carros: true, ic: '🏎️',
+    make: (seed) => { const L = pista(seed); return { R: 23, centro: 0, cols: L.cols, pista: L, spawn: (si, pi, nS) => grelha(L, (si + seed) % nS), mark: 'relva' }; } },
   arcos: { name: 'Mochila a Jato', desc: 'Voa pelos arcos dourados. Mais arcos ganha!', ctl: 'Segura ESPAÇO: voar', act: 'push', kind: 'pontos', time: 40, ffa: 8, sizes: [1, 2, 3, 4], ic: '🚀',
     make: () => ({ R: 20, top: 13, jet: true, G: 19, air: 30, spd: 8.5, spawn: ring(12), mark: 'feltro' }) },
 };
 Object.setPrototypeOf(GAMES, null);
 export const GAME_IDS = Object.keys(GAMES);
+export const cota = (id, n) => (id === 'gp' ? 2 : n); // quanto paga a casa; no Grande Prémio o melhor carro é quase certo, por isso paga só o dobro
 export function makeEnv(id, seed, S) {
   const d = GAMES[id], e = d.make(seed);
   e.S = S; e.t = 0; e.lock = !!d.lock;
@@ -166,7 +173,7 @@ export function makeEnv(id, seed, S) {
 export const SIDE_NAMES = ['Azul', 'Laranja'], SIDE_COLORS = [0x3f86ea, 0xf28a2a];
 
 // multiplicador de velocidade específico do jogo
-export const gameMul = (id, S, idx) => (S && S.h === idx ? (id === 'raguebi' ? 0.87 : id === 'batata' ? 1.12 : 1) : 1);
+export const gameMul = (id, S, idx) => (id === 'escondidas' ? (S?.d?.[idx] ? 0.5 : S?.q === idx ? 1.14 : 1) : S && S.h === idx ? (id === 'raguebi' ? 0.87 : id === 'batata' ? 1.12 : 1) : 1);
 export const PED = (i) => { const a = (i / 8) * PI * 2; return { x: Math.sin(a) * 8.6, z: Math.cos(a) * 8.6, a }; };
 export const RRAD = RR;
 export const FFA_COLORS = [0xe2433b, 0x3a7be0, 0xf4c32c, 0x43b04d, 0xf28a2a, 0x8f5be0, 0xf07bb0, 0x35c6d6];

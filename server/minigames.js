@@ -1,4 +1,8 @@
 import { stepBody, separate, stepBall, rayCols, rayBody, raySphere, dirOf, BTN, DT, clamp, angDiff } from '../shared/sim.js';
+import { newCar, baterCarros } from '../shared/sim.js';
+import { DISF, HIDE, procuraT } from '../shared/casino.js';
+import { passoCarro, perto, N as PN, VOLTAS } from '../shared/pista.js';
+import { CARROS } from '../shared/carros.js';
 import { GAMES, makeEnv, laserAngs, laserOn, bolasR, lavaY, hoopPos, goalZ, TG, tileAt, tilePos, inDisc, gameMul, PED, RRAD, sumoR } from '../shared/games.js';
 
 const PI = Math.PI, rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), ri = (n) => Math.floor(Math.random() * n), pick = (a) => a[ri(a.length)];
@@ -47,7 +51,8 @@ export class Game {
     const ox = b.x, oy = b.y + 1.42, oz = b.z; let best = rayCols(ox, oy, oz, dx, dy, dz, this.env, 60), hit = null;
     const back = p.bot ? 0 : clamp(this.room.now - (p.inp.rt || this.room.now), 0, 450) / 1000, h = this.hist[Math.max(0, this.hist.length - 1 - Math.round(back / DT))];
     if (this.def.hp) for (const q of this.foes(p)) { const o = h?.get(q.idx) || q.body, d = rayBody(ox, oy, oz, dx, dy, dz, { x: o.x, y: o.y, z: o.z, r: q.body.r, h: q.body.h }, 0.06); if (d < best) { best = d; hit = q; } }
-    if (!this.def.hp) for (const e of this.ents.values()) { if (e.type !== E.alvo && e.type !== E.pato) continue; const d = raySphere(ox, oy, oz, dx, dy, dz, { x: e.x - e.vx * back, y: e.y - e.vy * back, z: e.z }, e.r); if (d < best) { best = d; hit = e; } }
+    const at = p.bot ? 0 : 0.045; // quem joga já vê os alvos na posição em que o tiro chega, só falta o alisar do desenho
+    if (!this.def.hp) for (const e of this.ents.values()) { if (e.type !== E.alvo && e.type !== E.pato) continue; const d = raySphere(ox, oy, oz, dx, dy, dz, { x: e.x - e.vx * at, y: e.y - e.vy * at, z: e.z }, e.r + (p.bot ? 0 : 0.28)); if (d < best) { best = d; hit = e; } }
     this.ev('tiro', p.idx, r2(ox + dx * best), r2(oy + dy * best), r2(oz + dz * best), hit?.body ? hit.idx : -1);
     if (hit) cb(hit, dx, dz);
   }
@@ -66,7 +71,8 @@ export class Game {
       const b = p.body;
       for (const inp of ins) {
         p.inp = inp; const btn = inp.b; b.gm = gameMul(this.id, this.S, p.idx);
-        stepBody(b, btn, inp.y, env); b.pitch = inp.p; if (b.wasHit) { b.wasHit = false; this.ev('pancada', p.idx); }
+        if (p.gc) { if (!env.frozen && passoCarro(p.gc, btn, env, DT) && !p.tb0) { p.tb0 = 1; this.ev('turbo', p.idx); } if (!p.gc.tb) p.tb0 = 0; if (p.gc.hit > 3 && t > (p.bat || 0)) { p.bat = t + 0.35; this.ev('bate', p.idx, Math.round(p.gc.hit)); } this.doCarro(p); b.pitch = inp.p; b.yaw = inp.y; continue; }
+        stepBody(b, L.preso?.call(this, p) ? 0 : btn, inp.y, env); b.pitch = inp.p; if (b.wasHit) { b.wasHit = false; this.ev('pancada', p.idx); }
         const act = !!(btn & BTN.ACT), jmp = !!(btn & BTN.JUMP); p.press = act && !p.lastAct; p.jpress = jmp && !p.lastJump; p.lastAct = act; p.lastJump = jmp; p.held = act;
         if (!env.frozen && this.done === null && b.stun <= 0) {
           if (L.act) { if (act || p.jpress) L.act.call(this, p, b); } else if (this.def.act === 'push' && p.press) this.push(p);
@@ -76,7 +82,7 @@ export class Game {
       if (p.dead || !p.alive) continue;
       if (env.fallY && b.y < env.fallY) { if (this.def.kind === 'corrida') L.fell.call(this, p, b); else if (this.def.lives && p.hp > 1) { p.hp--; this.dirty = true; this.ev('splash', r2(b.x), r2(b.z)); this.ev('dano', p.idx, p.idx, p.hp); const s = env.spawn(p.side, p.pi, this.sides.length, this.size); this.place(p, { ...s, x: s.x * 0.6, z: s.z * 0.6, y: s.y + 1.5 }); } else if (this.def.kind === 'elim') this.out(p, env.below); }
     }
-    const lv = this.live();
+    const lv = this.live(); if (this.id === 'gp') { for (let i = 0; i < lv.length; i++) for (let j = 0; j < i; j++) { const a = lv[i].gc, c = lv[j].gc, f = baterCarros(a, c, CARROS[a.k].m, CARROS[c.k].m); if (f > 3 && t > (lv[i].bat || 0)) { lv[i].bat = t + 0.35; this.ev('bate', lv[i].idx, Math.round(f)); } } for (const p of lv) this.doCarro(p); } else
     for (let i = 0; i < lv.length; i++) for (let j = 0; j < i; j++) { const v = separate(lv[i].body, lv[j].body, env); if (v > 5 && env.bump) this.ev('toque', lv[i].idx, lv[j].idx, Math.round(v)); }
     if (this.def.gun && this.def.hp) { const m = new Map(); for (const p of lv) m.set(p.idx, { x: p.body.x, y: p.body.y, z: p.body.z }); this.hist.push(m); if (this.hist.length > 18) this.hist.shift(); }
     if (t >= 0 && !(this.done !== null && this.def.kind !== 'elim')) L.tick?.call(this, t);
@@ -90,7 +96,9 @@ export class Game {
     }
     return this.done !== null && t > this.endT;
   }
+  doCarro(p) { const b = p.body, c = p.gc; b.x = c.x; b.y = c.y; b.z = c.z; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.face = c.yw; b.gr = c.gr; }
   timeUp() {
+    if (this.L.fimTempo) return this.L.fimTempo.call(this);
     let v = this.score;
     if (this.def.kind === 'elim') v = this.sides.map((s) => s.ps.reduce((a, p) => a + (p.alive ? 10 + p.hp : 0), 0));
     if (this.def.kind === 'corrida') v = this.sides.map((s) => Math.max(...s.ps.map((p) => p.u || 0)));
@@ -131,6 +139,30 @@ function ballGame(type) { return function () { this.ball = this.spawn(type, { x:
 function kickoff(g) { g.S.fr = g.t + 2.1; g.dirty = true; g.sides.forEach((s, si) => s.ps.forEach((p, pi) => g.place(p, g.env.spawn(si, pi, 2, g.size)))); if (g.S.h !== undefined) g.S.h = -1; if (g.ball) g.del(g.ball); g.ball = g.spawn(g.ballType, { x: 0, y: 3, z: 0, r: g.ballType === 1 ? 0.7 : 0.5 }); }
 
 const LOGIC = {
+  // um procura, os outros escondem-se; basta um escapar para ganharem os escondidos
+  escondidas: {
+    init() { this.S.q = this.sides[0].ps[0].idx; this.S.d = {}; this.S.hide = HIDE; this.limit = this.S.lim = HIDE + procuraT(this.sides[1].ps.length); this.ass = HIDE + 9; this.dirty = true; },
+    preso(p) { return p.side === 0 && this.t < HIDE; },
+    act(p, b) {
+      if (!p.press) return; const t = this.t; if (p.side) { if (t < (p.dcd || 0)) return; p.dcd = t + 0.22; const d = ((this.S.d[p.idx] || 0) + 1) % (DISF.length + 1); if (d) this.S.d[p.idx] = d; else delete this.S.d[p.idx]; this.dirty = true; return this.ev('disf', p.idx); }
+      if (t < HIDE || p.pcd > t) return; p.pcd = t + 0.7; const y = p.inp.y; b.face = y; this.ev('push', p.idx); let q = null, bd = 2.35; for (const o of this.foes(p)) { const x = o.body.x - b.x, z = o.body.z - b.z, d = Math.hypot(x, z); if (d > bd || Math.abs(o.body.y - b.y) > 1.9 || (d > 0.8 && Math.abs(angDiff(Math.atan2(x, z), y)) > 0.8)) continue; const l = Math.max(0.01, d); if (rayCols(b.x, b.y + 0.7, b.z, x / l, 0, z / l, this.env, l) < l - 0.35) continue; bd = d; q = o; }
+      if (q) { delete this.S.d[q.idx]; p.pts++; this.ev('apanhou', p.idx, q.idx); this.out(q, 'apanhado'); }
+    },
+    tick(t) { if (t > this.ass) { const f = this.limit - t; this.ass = t + (f < 16 ? 5 : 11); for (const q of this.live()) if (q.side) this.ev('assobio', q.idx); } },
+    fimTempo() { this.finish(1); },
+    bot(p, b) {
+      const s = p.bs, t = this.t, anda = (x, z) => { if (s.lx !== undefined && Math.hypot(b.x - s.lx, b.z - s.lz) < 0.2) { if (++s.k > 2) { s.dv = t + 0.6 + rnd(0.5); s.ds = pick([1.2, -1.2, 2]); s.k = 0; } } else s.k = 0; s.lx = b.x; s.lz = b.z; go(p, x, z, 0.35); if (t < (s.dv || 0)) p.inp.y += s.ds; };
+      if (p.side) { const cz = this.sides[0].ps[0].body, dq = dist(b, cz); if (!s.w || (t > HIDE && dq < 2.6 && !this.S.d[p.idx] && t > (s.fg || 0))) { s.fg = t + 4; const L = this.env.casino.spots.filter((q) => dist(q, cz) > (t > HIDE ? 7 : 0)); s.w = pick(L.length ? L : this.env.casino.spots); s.ate = t + 11; s.dq = 1 + ri(DISF.length); } if (dist(b, s.w) > 0.7 && t < s.ate) { if (this.S.d[p.idx] && t > HIDE) act(p); return anda(s.w.x, s.w.z); } if (t < HIDE + 30 && (this.S.d[p.idx] || 0) !== s.dq) act(p); return; }
+      if (t < HIDE) return; let q = null, bd = 99; for (const o of this.foes(p)) { const x = o.body.x - b.x, z = o.body.z - b.z, d = Math.hypot(x, z) || 0.01, mex = Math.hypot(o.body.vx, o.body.vz) > 0.6, al = this.S.d[o.idx] && !mex ? 2.3 : 11; if (d < al && d < bd && rayCols(b.x, b.y + 1.4, b.z, x / d, -0.6 / Math.max(d, 1), z / d, this.env, d) >= d - 0.7) { q = o; bd = d; } }
+      if (q) { anda(q.body.x, q.body.z); if (bd < 2.1) act(p); return; } const L = this.env.casino.spots; if (s.i === undefined) s.i = ri(L.length); if (!s.w || t > s.wt || dist(b, s.w) < 1.4) { s.vis ??= new Set(); let m = null, md = 99; L.forEach((o, i) => { if (s.vis.has(i)) return; const d = dist(o, b) + rnd(5); if (d < md) { md = d; m = i; } }); if (m === null) { s.vis.clear(); return; } s.vis.add(m); s.w = L[m]; s.wt = t + 4; } anda(s.w.x, s.w.z);
+    },
+  },
+  // corrida com os carros que cada um comprou
+  gp: {
+    init() { this.S.ks = {}; const L = this.env.pista; for (const p of this.ps) { const k = this.room.carroDe(p) || 'chaco', b = p.body; this.S.ks[p.idx] = k; p.gc = newCar(k, b.x, 0, b.z, b.yaw); b.r = 1.05; b.face = b.yaw; p.iu = perto(L, b.x, b.z) - PN; p.u = 0; this.doCarro(p); } this.dirty = true; },
+    tick() { const L = this.env.pista; for (const p of this.live()) { const i = perto(L, p.gc.x, p.gc.z); let d = i - (((p.iu % PN) + PN) % PN); if (d > PN / 2) d -= PN; if (d < -PN / 2) d += PN; const v0 = Math.floor(p.iu / PN); if (Math.abs(d) < 14) p.iu += d; p.u = Math.max(0, p.iu) / (VOLTAS * PN); const v = Math.floor(p.iu / PN), s = Math.min(100, Math.floor(p.u * 100)); if (v > v0 && v > (p.vt || 0) && v < VOLTAS) { p.vt = v; this.ev('volta1', p.idx, v + 1); } if (s !== this.score[p.side]) { this.score[p.side] = s; this.dirty = true; } if (p.u >= 1 && this.done === null) { this.ev('chegou', p.idx); this.finish(p.side); } } },
+    bot(p) { const L = this.env.pista, c = p.gc, i = perto(L, c.x, c.z), v = Math.hypot(c.vx, c.vz), a = L.P[(i + 4 + Math.round(v * 0.25)) % PN], e = angDiff(Math.atan2(a.x - c.x, a.z - c.z), c.yw); p.inp.b = (Math.abs(e) > 0.9 && v > 6 ? BTN.B : BTN.F) | (e > 0.05 ? BTN.L : e < -0.05 ? BTN.R : 0); },
+  },
   sumo: { bot(p, b) { brawl(this, p, sumoR(this.t) - 1.7); } },
   futebol: {
     init() { this.ballType = 1; ballGame(1).call(this); },

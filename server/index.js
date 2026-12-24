@@ -4,7 +4,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { initStore, login, loginToken, tokenOf, flush } from './store.js';
+import { initStore, login, loginToken, tokenOf, flush, save, limpa, podePerm, PERM_MIN, backupOf } from './store.js';
+const ola = (p) => ({ t: 'entrou', tok: tokenOf(p), name: p.name, money: p.money, eq: p.eq, parts: p.parts, perm: p.st.perm || [], n: p.items.length, bk: backupOf(p) });
 import { Room } from './room.js';
 
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -35,9 +36,14 @@ wss.on('connection', (ws) => {
         if (ws.busy) return; ws.busy = true; let r; try { r = m.tok ? await loginToken(m.tok, m.bk) : await login(m.name, m.pin, m.bk, m.modo); } finally { ws.busy = false; }
         if (r.err) return send({ t: 'erro', m: r.err, login: 1, tok: m.tok ? 1 : 0 });
         if (ws.room && ws.prof !== r.p) { ws.room.quit(ws); ws.room = null; }
-        ws.prof = r.p; return send({ t: 'entrou', tok: tokenOf(r.p), name: r.p.name, novo: !!r.novo, money: r.p.money, eq: r.p.eq, parts: r.p.parts });
+        ws.prof = r.p; return send({ ...ola(r.p), novo: !!r.novo });
       }
       if (!ws.prof) { if (m.t === 'criar' || m.t === 'entrar') send({ t: 'erro', m: 'A ligação foi renovada. Tenta outra vez.' }); return; }
+      if (m.t === 'reset') { // conta de volta ao início; com 5 000 moedas ou mais fica uma peça para sempre
+        if (ws.room) return; const q = ws.prof; for (const o of rooms.values()) { const p = o.pl.find((x) => !x.bot && x.prof.k === q.k); if (p) { if (o.deve(p) || p.body.arena) return send({ t: 'erro', m: 'Ainda estás numa ronda. Espera que ela acabe.' }); o.remove(p); } }
+        if (m.perm) { if (q.money < PERM_MIN || !podePerm(q, m.perm)) return send({ t: 'erro', m: 'Não podes ficar com essa peça.' }); q.st.perm = [...(q.st.perm || []), m.perm]; }
+        limpa(q); save(q); return send({ ...ola(q), reset: 1 });
+      }
       if (m.t === 'criar' || m.t === 'entrar') {
         let rm; if (m.t === 'criar') { if (rooms.size >= 60) return send({ t: 'erro', m: 'Há salas a mais. Tenta daqui a pouco.' }); const c = newCode(); rm = new Room(c); rooms.set(c, rm); } else {
           const c = String(m.code || '').toUpperCase().trim(); rm = rooms.get(c);
@@ -46,6 +52,7 @@ wss.on('connection', (ws) => {
         }
         if (!rm) return send({ t: 'erro', m: 'Essa sala não existe ou já fechou.', sala: 1 });
         for (const o of rooms.values()) if (o !== rm) { const p = o.pl.find((x) => !x.bot && x.prof.k === ws.prof.k); if (p) { if (p.ws && p.ws !== ws) { o.send(p, { t: 'fora', m: 'Entraste com este perfil noutra sala.' }); p.ws.room = null; } p.ws = p.ws || ws; o.quit(p.ws); } }
+        if (rm?.fechada && !rm.pl.some((p) => !p.bot && p.prof.k === ws.prof.k)) return send({ t: 'erro', m: 'Esse jogo acabou, a sala está a fechar.', sala: 1 });
         ws.room = rm; if (!rm.add(ws.prof, ws)) { ws.room = null; send({ t: 'erro', m: 'A sala está cheia (12 jogadores).', sala: 1 }); } return;
       }
       if (m.t === 'sair') { ws.room?.quit(ws); ws.room = null; return send({ t: 'saiste' }); }
@@ -61,7 +68,7 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminat
 let last = performance.now(), acc = 0; const STEP = 1000 / 30;
 setInterval(() => {
   const n = performance.now(); acc = Math.min(acc + n - last, STEP * 5); last = n;
-  while (acc >= STEP) { acc -= STEP; for (const [c, r] of rooms) { try { r.tick(); } catch (e) { console.error('tick', c, r.phase, r.game?.id, e); if (r.game && (r.errs = (r.errs || 0) + 1) > 30) { r.errs = 0; r.game.finish?.(-1); r.game.endT = -99; try { r.endGame(); } catch {} } } if (r.emptyAt && r.now - r.emptyAt > 60000) rooms.delete(c); } }
+  while (acc >= STEP) { acc -= STEP; for (const [c, r] of rooms) { try { r.tick(); } catch (e) { console.error('tick', c, r.phase, r.game?.id, e); if (r.game && (r.errs = (r.errs || 0) + 1) > 30) { r.errs = 0; r.game.finish?.(-1); r.game.endT = -99; try { r.endGame(); } catch {} } } if (r.morta || (r.emptyAt && r.now - r.emptyAt > 60000)) rooms.delete(c); } }
 }, 8);
 await initStore();
 const PORT = process.env.PORT || 3000; srv.listen(PORT, '0.0.0.0', () => console.log('Tudo ou Nada em http://localhost:' + PORT));

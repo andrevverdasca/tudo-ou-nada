@@ -173,8 +173,8 @@ export function stepCar(c, btn, S, env, dt = DT) {
   };
   if (env.cols) for (const o of env.cols) test(o); if (env.dyn) for (const o of env.dyn(env.t, env.S)) test(o);
   c.gr = false; if (c.vy <= 0 && c.y <= gy + (sg ? 0.14 : 0)) { if (gc?.bounce) { c.y = gy; c.vy = gc.bounce * 0.62; c.bounced = true; } else { if (c.vy < -7) c.hit = Math.max(c.hit, -c.vy * 0.5); c.y = gy; c.vy = 0; c.gr = true; } }
-  const d = Math.hypot(c.x, c.z) || 1, nx = c.x / d, nz = c.z / d, lim = (env.R || 66) - 1.2, k = d > lim ? 1 : d < CENTRO ? -1 : 0;
-  if (k) { const L = k > 0 ? lim : CENTRO; c.x = nx * L; c.z = nz * L; const vn = (c.vx * nx + c.vz * nz) * k; if (vn > 0) { c.vx -= vn * 1.3 * nx * k; c.vz -= vn * 1.3 * nz * k; c.hit = Math.max(c.hit, vn); } }
+  const d = Math.hypot(c.x, c.z) || 1, nx = c.x / d, nz = c.z / d, ct = env.centro ?? CENTRO, lim = (env.R || 66) - 1.2, k = d > lim ? 1 : d < ct ? -1 : 0;
+  if (k) { const L = k > 0 ? lim : ct; c.x = nx * L; c.z = nz * L; const vn = (c.vx * nx + c.vz * nz) * k; if (vn > 0) { c.vx -= vn * 1.3 * nx * k; c.vz -= vn * 1.3 * nz * k; c.hit = Math.max(c.hit, vn); } }
 }
 // encontrão entre carros: devolve a força
 export function baterCarros(a, b, ma = 1, mb = 1, only) {
