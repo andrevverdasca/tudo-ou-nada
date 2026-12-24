@@ -114,7 +114,7 @@ function fazGaragem(root, b) {
   // pneus empilhados e bomba de gasolina
   for (let k = 0; k < 4; k++) b.add(g.tor(0.32, 0.14, 8, 20), 0x2a2830, -4.6, 0.15 + k * 0.27, 1.8, PI / 2, 0, 0, 1, 1, 1, 'plain'); b.add(g.tor(0.32, 0.14, 8, 20), 0x2a2830, -4.5, 0.42, 2.55, 0.25, 0.3, 0, 1, 1, 1, 'plain').add(g.rbox(0.62, 1.5, 0.5, 0.08), 0xd9483b, 5.1, 0.85, 1.4, ...pl).add(g.box(0.46, 0.34, 0.06), 0xfff8ea, 5.1, 1.25, 1.66, ...pl).add(g.box(0.72, 0.14, 0.62), 0xe9e2d2, 5.1, 0.07, 1.4, 0, 0, 0, 1, 1, 1, 'pedra').add(g.sph(0.24, 14, 10), 0xfff6dc, 5.1, 1.8, 1.4, 0, 0, 0, 1, 1, 1, 'glow').add(g.tor(0.3, 0.03, 6, 18, PI), 0x2a2830, 5.45, 0.9, 1.45, 0, PI / 2, PI, 1, 1, 1, 'plain');
   // marcas de estacionamento
-  for (const x of [-5.1, -1.7, 1.7, 5.1]) b.add(g.box(0.12, 0.015, 3.2), 0xfdf8ec, x, 0.0, 6, ...pl); b.pre = null; placa(root, o, o.name, o.sub, 5.2, 0.8, 0, 2.98, 2.38, '#1d3f7c');
+  for (const x of [-5.1, -1.7, 1.7, 5.1]) b.add(g.box(0.12, 0.015, 3.2), 0xfdf8ec, x, 0.0, 6, 0, 0.3, 0, 1, 1, 1, 'plain'); b.pre = null; placa(root, o, o.name, o.sub, 5.2, 0.8, 0, 2.98, 2.38, '#1d3f7c');
 }
 function praca(root) { // calçada portuguesa com ondas cortadas à pedra e rosácea à volta da mesa
   const S = 2048, R = rng(5), mk = (n, s) => { const pt = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const a = i % n, b = j % n; pt.push([(hsh(a, b) - 0.5) * s * 0.34, (hsh(b + 50, a) - 0.5) * s * 0.34]); } return pt; };

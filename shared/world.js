@@ -41,7 +41,7 @@ const lote = (o, i, r, f) => { const a = (i / 10) * Math.PI * 2; return Object.a
 export const doLote = (o, u, v) => { const c = Math.cos(o.yaw), n = Math.sin(o.yaw); return [o.x + c * u + n * v, o.z - n * u + c * v]; };
 export const STAND = lote({ id: 'stand', name: 'Stand Boa Lata', sub: 'carros caros, crédito nenhum', slot: 'carro', c: 0xd9483b }, 7, 42.4, 4.1);
 export const GARAGEM = lote({ id: 'garagem', name: 'Garagem', sub: 'levanta aqui o teu carro', slot: 'garagem', c: 0x2f6fd0 }, 8, 43, 4.3);
-export const VAGAS = [0, -3.4, 3.4].map((u) => { const [x, z] = doLote(GARAGEM, u, 6); return { x, z, yaw: GARAGEM.yaw }; });
+export const VAGAS = [0, -3.4, 3.4].map((u) => { const [x, z] = doLote(GARAGEM, u, 6); return { x, z, yaw: GARAGEM.yaw + 0.3 }; }); // de viés, para não saírem contra o candeeiro
 // muro da vila: 120 troços, com quatro portões para a estrada
 export const PORTOES = [24, 48, 72, 108], noPortao = (i) => PORTOES.some((g) => Math.abs(g - i) <= 1), MURO = Array.from({ length: 120 }, (_, i) => i).filter((i) => !noPortao(i)).map((i) => ({ i, a: (i / 120) * Math.PI * 2 }));
 { const mau = (t) => [STAND, GARAGEM].some((o) => Math.hypot(o.x - t.x, o.z - t.z) < 8.2 || Math.hypot(o.ix * 0.93 - t.x, o.iz * 0.93 - t.z) < 5) || PORTOES.some((g) => { const a = (g / 120) * Math.PI * 2; return Math.hypot(Math.sin(a) * 45 - t.x, Math.cos(a) * 45 - t.z) < 5; }); for (let i = TREES.length - 1; i >= 0; i--) if (!TREES[i].pot && mau(TREES[i])) TREES.splice(i, 1); }
