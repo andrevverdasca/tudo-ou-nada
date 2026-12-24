@@ -1,5 +1,6 @@
-import { stepBody, separate, stepBall, newBody, modsOf, angDiff, BTN, DT, PARTS, PART_IDS, sellPrice, fixPrice, partState } from '../shared/sim.js';
-import { WORLD_ENV, SHOPS, seatOf } from '../shared/world.js';
+import { stepBody, separate, stepBall, newBody, modsOf, angDiff, BTN, DT, PARTS, PART_IDS, sellPrice, fixPrice, partState, stepCar, newCar, carCol, baterCarros } from '../shared/sim.js';
+import { WORLD_ENV, BOLA_ENV, SHOPS, STAND, GARAGEM, VAGAS, seatOf } from '../shared/world.js';
+import { CARROS } from '../shared/carros.js';
 import { GAMES, GAME_IDS, SIDE_NAMES, SIDE_COLORS, FFA_COLORS } from '../shared/games.js';
 import { ITEMS, bySlot, resale, colorOf } from '../shared/items.js';
 import { Game } from './minigames.js';
@@ -14,6 +15,7 @@ export class Room {
   constructor(code) {
     this.code = code; this.t0 = Date.now(); this.now = 0; this.pl = []; this.phase = 'espera'; this.until = 0; this.round = 0; this.game = null; this.evs = []; this.tickN = 0; this.bag = []; this.hist = [];
     this.cfg = { livre: 30, roleta: 4, off: {}, next: null }; this.wb = { x: 0, y: 0.6, z: 38, vx: 0, vy: 0, vz: 0, r: 0.55 }; this.emptyAt = 0; this.last = new Map();
+    this.cars = new Map(); this.pcols = []; this.env = { ...WORLD_ENV, dyn: () => this.pcols }; this.benv = { ...BOLA_ENV, dyn: () => this.pcols };
   }
   ev(a) { this.evs.push(a); }
   send(p, o) { if (p.ws?.readyState === 1) p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); }
@@ -29,20 +31,41 @@ export class Room {
       p = this.mk(prof, false); p.ws = ws; this.pl.push(p); this.seat(p);
     }
     this.fixHost(); this.emptyAt = 0;
-    this.send(p, { t: 'sala', me: p.idx, code: this.code, now: this.now }); this.sendProf(p); this.players(); this.send(p, this.phaseMsg()); this.last.clear();
+    this.send(p, { t: 'sala', me: p.idx, code: this.code, now: this.now }); this.sendProf(p); this.players(); this.send(p, this.phaseMsg()); this.send(p, this.carMsg()); this.last.clear();
     this.say(null, p.prof.name + ' chegou à mesa');
     return p;
   }
   mk(prof, bot) { const idx = this.slot(); const p = { idx, prof, bot, on: true, ws: null, body: newBody(), inp: { b: 0, y: 0, p: 0, s: 0 }, queue: [], ack: 0, starve: 0, bet: null, rb: this.phase === 'roleta' ? { v: 0, p: 0, z: 0 } : null, plays: Math.min(...this.pl.map((q) => q.plays), 99) % 99, ready: false, pcd: 0, bs: {} }; this.mods(p); return p; }
   mods(p) { const m = modsOf(p.prof.parts); m.push2 = m.push; p.body.mod = m; }
   addBot() { if (this.pl.length >= MAX) return; const name = BOT_NAMES.find((n) => !this.pl.some((p) => p.prof.name === n)) || 'Bot'; const eq = { col: pick(bySlot('col')).k }; for (const s of ['hat', 'face', 'hair', 'top', 'shoes', 'back', 'pat']) if (Math.random() < 0.45) eq[s] = pick(bySlot(s)).k; const p = this.mk({ k: 'bot:' + name, name, money: 200 + ri(20) * 20, items: [], eq, parts: {}, st: { vit: 0, jogos: 0 } }, true); this.pl.push(p); this.seat(p); }
-  remove(p) { const i = this.pl.indexOf(p); if (i < 0) return; if (this.game && p.alive && this.game.ps.includes(p) && this.phase === 'jogo') this.game.out(p, 'saiu'); this.pl.splice(i, 1); this.last.delete(p.idx); this.ev(['saiu', p.idx]); this.fixHost(); this.players(); }
+  remove(p) { const i = this.pl.indexOf(p); if (i < 0) return; if (this.game && p.alive && this.game.ps.includes(p) && this.phase === 'jogo') this.game.out(p, 'saiu'); this.pl.splice(i, 1); this.last.delete(p.idx); if (this.cars.has(p.idx)) this.tiraCarro(p.idx); this.ev(['saiu', p.idx]); this.fixHost(); this.players(); }
   leave(ws) { const p = this.pl.find((q) => q.ws === ws); if (!p) return; p.on = false; p.ws = null; p.offAt = this.now; p.inp = { ...p.inp, b: 0 }; save(p.prof); this.fixHost(); this.players(); }
   // quem sai com dinheiro em jogo fica como ausente até as contas serem feitas
   deve(p) { return ((this.phase === 'jogo') && !!(p.bet || this.game?.ps.includes(p))) || (this.phase === 'gira' && p.rb && p.rb.v + p.rb.p + p.rb.z > 0); }
   quit(ws) { const p = this.pl.find((q) => q.ws === ws); if (!p) return; p.ws = null; if (this.deve(p)) { p.on = false; p.offAt = this.now - 80000; p.inp = { ...p.inp, b: 0 }; this.fixHost(); this.players(); } else this.remove(p); }
   fixHost() { const h = this.humans(); if (!h.includes(this.host)) this.host = h[0] || null; }
-  seat(p) { const n = Math.max(this.pl.length, 1), i = Math.max(0, this.pl.indexOf(p)), s = seatOf(i, n), b = p.body; Object.assign(b, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, arena: false, r: 0.42, h: 1.7, lock: false, gm: 1, ep: ((b.ep || 0) + 1) % 100 }); p.inp.y = s.yaw; p.queue.length = 0; this.ev(['tp', p.idx, R(s.yaw * 100) / 100]); }
+  // ---------- carros: um por jogador no mapa ----------
+  carMsg() { return { t: 'carros', c: [...this.cars].map(([i, c]) => [i, c.k, R(c.x * 100) / 100, R(c.y * 100) / 100, R(c.z * 100) / 100, R(c.yw * 1000) / 1000, c.on ? 1 : 0]) }; }
+  carSync() { this.pcols = [...this.cars.values()].filter((c) => !c.on).map((c) => carCol(c, CARROS[c.k])); this.all(this.carMsg()); }
+  tiraCarro(i) { const c = this.cars.get(i); if (!c) return; const p = this.pl.find((q) => q.idx === i); if (p?.car) this.sai(p, true); this.cars.delete(i); this.carSync(); }
+  entra(p) { const c = this.cars.get(p.idx), b = p.body; if (!c || p.car || b.arena || b.stun > 0) return; p.car = c; c.on = true; c.vx = c.vy = c.vz = 0; b.r = 1.05; b.stun = 0; this.doCarro(p); b.ep = ((b.ep || 0) + 1) % 100; p.queue.length = 0; this.carSync(); this.ev(['liga', p.idx]); }
+  doCarro(p) { const b = p.body, c = p.car; b.x = c.x; b.y = c.y; b.z = c.z; b.vx = c.vx; b.vy = c.vy; b.vz = c.vz; b.face = c.yw; b.gr = c.gr; }
+  sai(p, calado) {
+    const c = p.car; if (!c) return; const S = CARROS[c.k], b = p.body; p.car = null; c.on = false; b.r = 0.42; for (let i = 0; i < 45; i++) stepCar(c, BTN.JUMP | (c.vx * Math.sin(c.yw) + c.vz * Math.cos(c.yw) > 1 ? BTN.B : 0), S, this.env); c.vx = c.vz = 0;
+    const s = Math.sin(c.yw), k = Math.cos(c.yw), w = S.W / 2 + 0.55, l = S.L / 2 + 0.6; let bom = null; for (const [u, v] of [[w, 0], [-w, 0], [0, -l], [0, l], [w + 0.6, 0.6], [-w - 0.6, 0.6]]) { const t = newBody(c.x + k * u + s * v, c.y + 0.05, c.z - s * u + k * v), x = t.x, z = t.z; stepBody(t, 0, 0, this.env); if (Math.hypot(t.x - x, t.z - z) < 0.12) { bom = [x, z]; break; } }
+    Object.assign(b, { x: bom ? bom[0] : c.x, y: bom ? c.y : c.y + S.H, z: bom ? bom[1] : c.z, vx: 0, vy: 0, vz: 0, gr: true, face: c.yw, ep: ((b.ep || 0) + 1) % 100 }); p.queue.length = 0; if (!calado) this.carSync(); this.ev(['desliga', p.idx]);
+  }
+  levanta(p, k) {
+    if (this.cars.get(p.idx)?.k === k) return this.err(p, 'Esse carro já está cá fora.'); this.tiraCarro(p.idx); const ocup = (v) => [...this.cars.values()].some((c) => Math.hypot(c.x - v.x, c.z - v.z) < 2.6), v = VAGAS.find((q) => !ocup(q)) || VAGAS[0];
+    this.cars.set(p.idx, newCar(k, v.x, 0, v.z, v.yaw)); this.entra(p); if (!p.car) this.carSync();
+  }
+  atropela(p, now) {
+    const c = p.car, S = CARROS[c.k], s = Math.sin(c.yw), k = Math.cos(c.yw), sp = Math.hypot(c.vx, c.vz);
+    for (const q of this.pl) { const b = q.body; if (q === p || b.arena || q.car || b.y > c.y + S.H * 0.8 || b.y + b.h < c.y) continue; const dx = b.x - c.x, dz = b.z - c.z, u = dx * k - dz * s, v = dx * s + dz * k, X = S.W / 2 + 0.4, Z = S.L / 2 + 0.4; if (Math.abs(u) >= X || Math.abs(v) >= Z) continue;
+      if (sp > 4.5 && now > (q.atr || 0)) { q.atr = now + 1600; const l = Math.sign(u) || 1; b.vx = c.vx * 0.95 + k * l * 3; b.vz = c.vz * 0.95 - s * l * 3; b.vy = 4.5 + sp * 0.2; b.gr = false; b.stun = 1.3; c.vx *= 0.82; c.vz *= 0.82; this.ev(['atropela', p.idx, q.idx]); }
+      else if (b.stun <= 0) { const a = X - Math.abs(u), e = Z - Math.abs(v); if (a < e) { const l = (Math.sign(u) || 1) * a; b.x += k * l; b.z -= s * l; } else { const l = (Math.sign(v) || 1) * e; b.x += s * l; b.z += k * l; } } }
+  }
+  seat(p) { if (p.car) this.sai(p); const n = Math.max(this.pl.length, 1), i = Math.max(0, this.pl.indexOf(p)), s = seatOf(i, n), b = p.body; Object.assign(b, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, face: s.yaw, stun: 0, gr: true, arena: false, r: 0.42, h: 1.7, lock: false, gm: 1, ep: ((b.ep || 0) + 1) % 100 }); p.inp.y = s.yaw; p.queue.length = 0; this.ev(['tp', p.idx, R(s.yaw * 100) / 100]); }
   players() { this.all({ t: 'js', j: this.pl.map((p) => ({ i: p.idx, n: p.prof.name, eq: p.prof.eq, pt: p.prof.parts, m: p.prof.money, b: p.bot ? 1 : 0, h: p === this.host ? 1 : 0, on: p.on ? 1 : 0, v: p.prof.st.vit, r: p.ready ? 1 : 0, bet: p.bet ? 1 : 0 })), cfg: this.cfg }); }
   sendProf(p) { if (p.bot) return; this.send(p, { t: 'perfil', p: { name: p.prof.name, money: p.prof.money, av: this.avail(p), items: p.prof.items, eq: p.prof.eq, parts: p.prof.parts, st: p.prof.st }, bk: backupOf(p.prof) }); }
   say(p, m) { this.all({ t: 'chat', i: p ? p.idx : -1, m }); }
@@ -77,14 +100,14 @@ export class Room {
   }
   startBets() {
     if (!this.setup()) { this.say(null, 'São precisos pelo menos 2 jogadores. O anfitrião pode juntar bots.'); this.phase = 'espera'; this.all(this.phaseMsg()); return; }
-    this.round++; for (const p of this.pl) { p.bet = null; this.seat(p); }
+    this.round++; for (const p of this.pl) { p.bet = null; if (!p.car || this.pending.sides.some((s) => s.ps.includes(p))) this.seat(p); } // quem conduz e não foi escolhido pode apostar do carro
     this.go('aposta', T.aposta); this.players();
     for (const p of this.pl) if (p.bot) p.bs.betAt = this.now + 1500 + ri(7000);
   }
   startGame() {
     const q = this.pending; this.pending = null; q.sides.forEach((s) => (s.ps = s.ps.filter((p) => this.pl.includes(p))));
     if (q.sides.some((s) => !s.ps.length)) { for (const p of this.pl) p.bet = null; this.say(null, 'Um jogador saiu, ronda anulada.'); return this.go('livre', 8); }
-    this.game = new Game(this, q.id, q.sides, q.seed); for (const p of this.game.ps) { p.plays++; p.queue.length = 0; }
+    for (const s of q.sides) for (const p of s.ps) if (p.car) this.sai(p); this.game = new Game(this, q.id, q.sides, q.seed); for (const p of this.game.ps) { p.plays++; p.queue.length = 0; }
     this.last.clear(); this.go('jogo', 3.6 + GAMES[q.id].time); this.players();
   }
   endGame() {
@@ -102,7 +125,7 @@ export class Room {
   }
   money(p, d) { if (!d) return; const q = p.prof; q.money = Math.max(0, q.money + d); if (d > 0) q.st.ganho += d; else q.st.perdido -= d; q.st.max = Math.max(q.st.max || 0, q.money); if (!p.bot) save(q); }
   endFim() { const g = this.game; this.game = null; for (const p of g.ps) if (this.pl.includes(p)) this.seat(p); this.last.clear(); for (const p of this.pl) if (p.bot) this.botShop(p); this.goFree(); }
-  goFree() { if (this.round > 0 && this.round % this.cfg.roleta === 0 && this.rolled !== this.round) { this.rolled = this.round; for (const p of this.pl) { p.rb = { v: 0, p: 0, z: 0 }; this.seat(p); if (p.bot) p.bs.betAt = this.now + 1500 + ri(9000); } this.go('roleta', T.roleta); } else this.go('livre', this.cfg.livre); this.players(); }
+  goFree() { if (this.round > 0 && this.round % this.cfg.roleta === 0 && this.rolled !== this.round) { this.rolled = this.round; for (const p of this.pl) { p.rb = { v: 0, p: 0, z: 0 }; if (!p.car) this.seat(p); if (p.bot) p.bs.betAt = this.now + 1500 + ri(9000); } this.go('roleta', T.roleta); } else this.go('livre', this.cfg.livre); this.players(); }
   spin() { this.num = ri(37); this.go('gira', T.gira); }
   endRoulette() {
     const n = this.num, red = RED.has(n), pay = [];
@@ -110,7 +133,7 @@ export class Room {
     this.res = { n, pay }; this.go('fimroleta', T.fimroleta); this.players(); for (const p of this.pl) this.sendProf(p);
   }
   botShop(p) {
-    const q = p.prof; if (q.money < 40) { const c = PART_IDS.filter((k) => !partState(q.parts, k)); if (c.length) { const k = pick(c); q.parts[k] = [1]; q.money += PARTS[k].p; this.mods(p); this.say(null, `${q.name} vendeu: ${PARTS[k].n.toLowerCase()}`); } else q.money += 100; } else if (q.money > 500 && Math.random() < 0.5) { const it = pick(Object.values(ITEMS).filter((i) => i.slot !== 'emote' && i.p > 0 && i.p < q.money * 0.6)); if (it) { q.money -= it.p; q.eq[it.slot] = it.k; } }
+    const q = p.prof; if (q.money < 40) { const c = PART_IDS.filter((k) => !partState(q.parts, k)); if (c.length) { const k = pick(c); q.parts[k] = [1]; q.money += PARTS[k].p; this.mods(p); this.say(null, `${q.name} vendeu: ${PARTS[k].n.toLowerCase()}`); } else q.money += 100; } else if (q.money > 500 && Math.random() < 0.5) { const it = pick(Object.values(ITEMS).filter((i) => i.slot !== 'emote' && i.slot !== 'carro' && i.p > 0 && i.p < q.money * 0.6)); if (it) { q.money -= it.p; q.eq[it.slot] = it.k; } }
   }
 
   takeInputs(p) {
@@ -131,14 +154,16 @@ export class Room {
       const b = p.body; if (b.arena) continue; w.push(p);
       let ins; if (p.bot) { this.botWorld(p); ins = [p.inp]; } else ins = this.takeInputs(p);
       for (const inp of ins) {
-        p.inp = inp; stepBody(b, inp.b, inp.y, WORLD_ENV); b.pitch = inp.p; if (b.bounced) { b.bounced = false; this.ev(['mola', p.idx]); }
+        p.inp = inp; if (p.car) { const c = p.car; stepCar(c, inp.b, CARROS[c.k], this.env); if (c.bounced) { c.bounced = false; this.ev(['mola', p.idx]); } if (c.hit > 3 && now > (p.bat || 0)) { p.bat = now + 350; this.ev(['bate', p.idx, R(c.hit)]); } b.pitch = inp.p; b.yaw = inp.y; continue; }
+        stepBody(b, inp.b, inp.y, this.env); b.pitch = inp.p; if (b.bounced) { b.bounced = false; this.ev(['mola', p.idx]); }
         const a = !!(inp.b & BTN.ACT); if (a && !p.lastAct && b.stun <= 0 && now > p.pcd) { p.pcd = now + 750; const o = this.wb; if (Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.abs(o.y - b.y) < 2) { o.vx = Math.sin(inp.y) * 17; o.vz = Math.cos(inp.y) * 17; o.vy = 5; this.ev(['chuto', p.idx]); } else this.doPush(p, this.pl.filter((q) => !q.body.arena), 1, 2.2, (q, dx, dz, pw) => { const k = pw * q.body.mod.kb; q.body.vx = dx * k; q.body.vz = dz * k; q.body.vy = 4.6; q.body.gr = false; q.body.stun = 1; }); } p.lastAct = a;
       }
     }
-    for (let i = 0; i < w.length; i++) for (let j = 0; j < i; j++) separate(w[i].body, w[j].body);
+    for (let i = 0; i < w.length; i++) for (let j = 0; j < i; j++) { const A = w[i], C = w[j]; if (A.car && C.car) { const f = baterCarros(A.car, C.car, CARROS[A.car.k].m, CARROS[C.car.k].m); if (f > 3 && now > (A.bat || 0)) { A.bat = now + 350; this.ev(['bate', A.idx, R(f)]); } } else if (!A.car && !C.car) separate(A.body, C.body); }
+    for (const p of w) if (p.car) { this.atropela(p, now); this.doCarro(p); }
     const o = this.wb; if (Math.abs(o.vx) + Math.abs(o.vz) + Math.abs(o.vy) > 0.06 || o.y > 0.6 || w.some((p) => Math.abs(p.body.x - o.x) < 2 && Math.abs(p.body.z - o.z) < 2)) {
       for (const p of w) { const b = p.body, dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz) || 1, L = o.r + b.r; if (d < L && o.y - o.r < b.y + b.h && o.y + o.r > b.y) { const nx = dx / d, nz = dz / d, rv = (b.vx - o.vx) * nx + (b.vz - o.vz) * nz; o.x = b.x + nx * L; o.z = b.z + nz * L; if (rv > 0) { o.vx += nx * rv * 1.3; o.vz += nz * rv * 1.3; o.vy = Math.max(o.vy, rv * 0.2); } } }
-      stepBall(o, WORLD_ENV, DT, 0.65, 0.6);
+      stepBall(o, this.benv, DT, 0.65, 0.6);
     }
     if (this.game && (this.phase === 'jogo' || this.phase === 'fim')) {
       const end = this.game.tick(), g = this.game;
@@ -173,8 +198,8 @@ export class Room {
   snap() {
     const key = this.tickN % 30 === 0, ps = [];
     for (const p of this.pl) {
-      const b = p.body, fl = (b.gr ? 1 : 0) | (b.stun > 0 ? 2 : 0) | (b.arena && (!p.alive || p.dead) ? 4 : 0) | (b.arena ? 8 : 0) | (p.inp.b & BTN.JUMP ? 16 : 0) | (p.inp.b & BTN.ALT ? 32 : 0);
-      const a = [p.idx, R(b.x * 500), R(b.y * 500), R(b.z * 500), R(b.vx * 100), R(b.vy * 100), R(b.vz * 100), R(b.face * 100) % 628, R(b.yaw * 100) % 628, R((b.pitch || 0) * 100), fl, R(b.stun * 100), b.ep || 0], k = a.join();
+      const b = p.body, fl = (b.gr ? 1 : 0) | (b.stun > 0 ? 2 : 0) | (b.arena && (!p.alive || p.dead) ? 4 : 0) | (b.arena ? 8 : 0) | (p.inp.b & BTN.JUMP ? 16 : 0) | (p.inp.b & BTN.ALT ? 32 : 0) | (p.car ? 64 : 0);
+      const a = [p.idx, R(b.x * 500), R(b.y * 500), R(b.z * 500), R(b.vx * 100), R(b.vy * 100), R(b.vz * 100), R(b.face * 100) % 628, p.car ? R(b.face * 1000) % 6283 : R(b.yaw * 100) % 628, R((b.pitch || 0) * 100), fl, R(b.stun * 100), b.ep || 0], k = a.join();
       if (key || this.last.get(p.idx) !== k) { this.last.set(p.idx, k); a.push(p.ack); ps.push(a); }
     }
     const o = { t: 's', s: this.now }; if (ps.length) o.p = ps;
@@ -201,9 +226,11 @@ export class Room {
       case 'em': if (typeof m.k === 'string' && ITEMS['emote:' + m.k] && (ITEMS['emote:' + m.k].p === 0 || q.items.includes('emote:' + m.k))) this.ev(['em', p.idx, m.k]); return;
       case 'chat': { const s = String(m.m || '').trim().slice(0, 120); if (s && this.now > (p.chatT || 0)) { p.chatT = this.now + 500; this.say(p, s); } return; }
       case 'mesa': if (!p.body.arena) this.seat(p); return;
-      case 'comprar': { const it = ITEMS[m.id]; if (!it || it.p === 0 || q.items.includes(m.id)) return; if (this.avail(p) < it.p) return this.err(p, 'Não tens moedas que cheguem.'); q.money -= it.p; q.items.push(m.id); if (it.slot !== 'emote') q.eq[it.slot] = it.k; return this.upd(p, 'compra'); }
-      case 'equipar': { const it = ITEMS[m.id]; if (!it || it.slot === 'emote' || (it.p > 0 && !q.items.includes(m.id))) return; if (q.eq[it.slot] === it.k && it.slot !== 'col') delete q.eq[it.slot]; else q.eq[it.slot] = it.k; return this.upd(p, 'veste'); }
-      case 'vender': { const it = ITEMS[m.id], i = q.items.indexOf(m.id); if (!it || i < 0) return; q.items.splice(i, 1); if (q.eq[it.slot] === it.k) delete q.eq[it.slot]; q.money += resale(m.id); return this.upd(p, 'moedas'); }
+      case 'comprar': { const it = ITEMS[m.id]; if (!it || it.p === 0 || q.items.includes(m.id)) return; if (this.avail(p) < it.p) return this.err(p, 'Não tens moedas que cheguem.'); q.money -= it.p; q.items.push(m.id); if (it.slot !== 'emote' && it.slot !== 'carro') q.eq[it.slot] = it.k; if (it.slot === 'carro') this.say(null, `${q.name} comprou um carro: ${it.n}!`); return this.upd(p, 'compra'); }
+      case 'carro': { const b = p.body; if (b.arena) return; const perto = Math.hypot(b.x - GARAGEM.ix, b.z - GARAGEM.iz) < 7.5; if (m.a === 'entra') { const c = this.cars.get(p.idx); if (c && Math.hypot(c.x - b.x, c.z - b.z) < 3.4 && Math.abs(c.y - b.y) < 2) this.entra(p); return; } if (m.a === 'sai') { if (p.car && Math.hypot(p.car.vx, p.car.vz) < 40) this.sai(p); return; } if (!perto) return; if (m.a === 'guarda') { this.tiraCarro(p.idx); return this.send(p, { t: 'som', s: 'veste' }); } if (m.a === 'tira' && typeof m.k === 'string' && CARROS[m.k] && q.items.includes('carro:' + m.k)) return this.levanta(p, m.k); return; }
+      case 'buzina': if (p.car && this.now > (p.buz || 0)) { p.buz = this.now + 350; this.ev(['buzina', p.idx]); } return;
+      case 'equipar': { const it = ITEMS[m.id]; if (!it || it.slot === 'emote' || it.slot === 'carro' || (it.p > 0 && !q.items.includes(m.id))) return; if (q.eq[it.slot] === it.k && it.slot !== 'col') delete q.eq[it.slot]; else q.eq[it.slot] = it.k; return this.upd(p, 'veste'); }
+      case 'vender': { const it = ITEMS[m.id], i = q.items.indexOf(m.id); if (!it || i < 0) return; q.items.splice(i, 1); if (q.eq[it.slot] === it.k) delete q.eq[it.slot]; if (it.slot === 'carro' && this.cars.get(p.idx)?.k === it.k) this.tiraCarro(p.idx); q.money += resale(m.id); return this.upd(p, 'moedas'); }
       case 'cortar': { if (!PARTS[m.id] || partState(q.parts, m.id) === 1) return; q.money += sellPrice(m.id, partState(q.parts, m.id)); q.parts[m.id] = [1]; this.mods(p); this.ev(['corte', p.idx]); this.say(null, `${q.name} vendeu: ${PARTS[m.id].n.toLowerCase()}`); return this.upd(p, 'corte'); }
       case 'operar': { if (!PARTS[m.id] || partState(q.parts, m.id) !== 1) return; const c = fixPrice(m.id); if (this.avail(p) < c) return this.err(p, 'A operação custa ' + c + ' moedas.'); q.money -= c; q.parts[m.id] = [2, ri(5)]; q.st.ops++; this.mods(p); return this.upd(p, 'opera'); }
       case 'host': if (p !== this.host) return; return this.hostCmd(p, m);
@@ -215,7 +242,7 @@ export class Room {
     const c = this.cfg;
     if (m.c === 'comecar' && this.phase === 'espera') { if (this.pl.filter((q) => q.on).length < 2) return this.err(p, 'Junta pelo menos um amigo ou um bot.'); return this.startBets(); }
     if (m.c === 'saltar' && this.phase === 'livre') return this.startBets();
-    if (process.env.TESTE && m.c === 'acabar' && this.game) return this.game.finish(0);
+    if (process.env.TESTE && m.c === 'vai') { Object.assign(p.body, { x: m.v[0], z: m.v[1], y: m.v[2] || 0, vx: 0, vz: 0, ep: ((p.body.ep || 0) + 1) % 100 }); return; } if (process.env.TESTE && m.c === 'rico') { p.prof.money = 1e6; return this.upd(p, 'moedas'); } if (process.env.TESTE && m.c === 'acabar' && this.game) return this.game.finish(0);
     if (m.c === 'bot+') { this.addBot(); return this.players(); }
     if (m.c === 'bot-') { const b = this.pl.filter((q) => q.bot && !(this.game?.ps.includes(q)) && !(this.pending?.sides.some((s) => s.ps.includes(q)))).pop(); if (b) this.remove(b); else this.err(p, 'Os bots estão a jogar, espera pelo fim da ronda.'); return; }
     if (m.c === 'livre') c.livre = [10, 20, 30, 45, 60, 90].includes(m.v) ? m.v : 30;

@@ -144,6 +144,44 @@ export function stepBody(b, btn, yaw, env, dt = DT) {
   }
 }
 
+// ---------- carros ----------
+// c: {k,x,y,z,vx,vy,vz,yw,gr,r,h}; S: ficha do catálogo; ALT ou espaço: travão de mão
+export const newCar = (k, x, y, z, yw) => ({ k, x, y, z, vx: 0, vy: 0, vz: 0, yw, gr: true, r: 1.05, h: 1.25, hit: 0 });
+export const carCol = (c, S) => box(c.x, c.y + S.H * 0.4, c.z, S.W / 2, S.H * 0.4, S.L / 2, c.yw);
+export const CENTRO = 11.5; // os carros não entram na zona da mesa
+const cb = { x: 0, y: 0, z: 0, r: 0.5 };
+export function stepCar(c, btn, S, env, dt = DT) {
+  const sn = Math.sin(c.yw), cs = Math.cos(c.yw); let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn; c.hit = 0;
+  const F = btn & BTN.F, Bk = btn & BTN.B, st = (btn & BTN.L ? 1 : 0) - (btn & BTN.R ? 1 : 0), hb = btn & BTN.JUMP;
+  if (c.gr) {
+    if (F && !Bk) vf = vf < 0 ? Math.min(0.1, vf + S.a * 2.4 * dt) : vf < S.v ? Math.min(S.v, vf + S.a * (1.05 - 0.75 * (vf / S.v)) * dt) : vf - (vf - S.v) * 1.5 * dt;
+    else if (Bk && !F) vf = vf > 0.3 ? Math.max(0, vf - (S.a * 1.6 + 9) * dt) : Math.max(-S.v * 0.4, vf - S.a * 0.7 * dt); else { vf -= vf * 0.85 * dt; if (Math.abs(vf) < 0.25) vf = 0; }
+    if (hb) vf -= vf * 1.15 * dt;
+    const l0 = vl; vl *= Math.exp(-(hb ? 1.7 : S.g) * dt); vf = Math.sign(vf) * Math.sqrt(vf * vf + 0.75 * (l0 * l0 - vl * vl));
+    c.vx = vf * sn + vl * cs; c.vz = vf * cs - vl * sn;
+    c.yw += st * S.t * clamp(vf / 3.4, -1, 1) * (1 - 0.42 * Math.min(1, Math.abs(vf) / 22)) * (hb ? 1.4 : 1) * dt;
+  } else c.yw += st * 0.7 * dt;
+  c.vy = Math.max(-26, c.vy - 24 * dt); const py = c.y; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+  let gy = 0, gc = null; const sg = c.gr, dir = [Math.sin(c.yw), Math.cos(c.yw)], cr = S.W * 0.48, of = S.L / 2 - cr;
+  const test = (o) => {
+    const R = Math.max(o.hx || 0, o.hz || 0, o.r || 0) + 2.2; if (Math.abs(o.x - c.x) > R + 3 || Math.abs(o.z - c.z) > R + 3) return;
+    const up = o.bounce ? 0.6 : STEP; cb.r = 0.5; cb.x = c.x; cb.z = c.z; if (relate(cb, o) && py >= tmp.top - up && tmp.over) { if (tmp.top > gy) { gy = tmp.top; gc = o; } return; }
+    for (const e of [1, -1]) {
+      cb.r = cr; cb.x = c.x + dir[0] * of * e; cb.z = c.z + dir[1] * of * e; if (!relate(cb, o) || py >= tmp.top - up || c.y + S.H <= tmp.bot) continue;
+      const nx = tmp.nx, nz = tmp.nz, p = Math.min(tmp.pen, 0.5); c.x += nx * p; c.z += nz * p; c.yw += (nx * dir[1] - nz * dir[0]) * e * p * 0.45; const vn = c.vx * nx + c.vz * nz; if (vn < 0) { c.vx -= vn * 1.3 * nx; c.vz -= vn * 1.3 * nz; c.hit = Math.max(c.hit, -vn); }
+    }
+  };
+  if (env.cols) for (const o of env.cols) test(o); if (env.dyn) for (const o of env.dyn(env.t, env.S)) test(o);
+  c.gr = false; if (c.vy <= 0 && c.y <= gy + (sg ? 0.14 : 0)) { if (gc?.bounce) { c.y = gy; c.vy = gc.bounce * 0.62; c.bounced = true; } else { if (c.vy < -7) c.hit = Math.max(c.hit, -c.vy * 0.5); c.y = gy; c.vy = 0; c.gr = true; } }
+  const d = Math.hypot(c.x, c.z) || 1, nx = c.x / d, nz = c.z / d, lim = (env.R || 66) - 1.2, k = d > lim ? 1 : d < CENTRO ? -1 : 0;
+  if (k) { const L = k > 0 ? lim : CENTRO; c.x = nx * L; c.z = nz * L; const vn = (c.vx * nx + c.vz * nz) * k; if (vn > 0) { c.vx -= vn * 1.3 * nx * k; c.vz -= vn * 1.3 * nz * k; c.hit = Math.max(c.hit, vn); } }
+}
+// encontrão entre carros: devolve a força
+export function baterCarros(a, b, ma = 1, mb = 1, only) {
+  if (Math.abs(a.y - b.y) > 1.3) return 0; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01, L = a.r + b.r; if (d >= L) return 0; const nx = dx / d, nz = dz / d, p = L - d, wa = only ? 1 : mb / (ma + mb); a.x += nx * p * wa; a.z += nz * p * wa; if (!only) { b.x -= nx * p * (1 - wa); b.z -= nz * p * (1 - wa); }
+  const rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rv >= 0) return 0; const j = (-1.5 * rv) / (1 / ma + 1 / mb); a.vx += (j / ma) * nx; a.vz += (j / ma) * nz; if (!only) { b.vx -= (j / mb) * nx; b.vz -= (j / mb) * nz; } return -rv;
+}
+
 // separa dois corpos. half: só move o primeiro (previsão do cliente)
 export function separate(a, b, env, only) {
   if (a.y > b.y + b.h || b.y > a.y + a.h) return false;

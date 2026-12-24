@@ -1,5 +1,6 @@
 // Carros. n nome, p preço, d descrição, v velocidade máxima (m/s), a arranque, t viragem, g aderência, L W H medidas, bw peso nos encontrões, som timbre do motor
 export const CARROS = {
+  __proto__: null,
   chaco: { n: 'Chaço', p: 2500, d: 'Anda. Às vezes.', v: 11, a: 7, t: 2.3, g: 6, L: 2.35, W: 1.4, H: 1.25, m: 1, som: 0.7 },
   tricar: { n: 'Três Rodas', p: 3800, d: 'Uma roda a menos, mais um susto por curva', v: 12, a: 8, t: 3.0, g: 5, L: 2.2, W: 1.3, H: 1.3, m: 0.7, som: 1.5 },
   carrinha: { n: 'Carrinha das Farturas', p: 6000, d: 'Cheira a fritos até na segunda circular', v: 12.5, a: 7, t: 2.1, g: 7, L: 2.75, W: 1.55, H: 1.6, m: 1.6, som: 0.8 },
@@ -14,4 +15,3 @@ export const CARROS = {
   midas: { n: 'Rei Midas', p: 250000, d: 'Ouro maciço, bancos de veludo e zero vergonha', v: 21, a: 16, t: 2.3, g: 9, L: 2.95, W: 1.65, H: 1.15, m: 2.5, som: 0.45 },
 };
 for (const k in CARROS) CARROS[k].k = k;
-Object.setPrototypeOf(CARROS, null);

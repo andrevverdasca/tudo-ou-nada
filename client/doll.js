@@ -118,7 +118,7 @@ export class Doll {
     this.hip.rotation.x = this.lean * (1 - fk) + f * Math.cos(fd) + (em?.rx || 0); this.hip.rotation.z = (this.roll + bx + Math.sin(ph) * 0.06 * run) * (1 - fk) - f * Math.sin(fd) + (em?.rz || 0); this.hip.rotation.y = tw + (em?.ry || 0);
     this.hip.scale.set(1 + (1 - this.sq) * 0.6, this.sq, 1 + (1 - this.sq) * 0.6);
     if (one === 2) this.hip.rotation.z += Math.sin(t * 9) * 0.12 * run;
-    this.hip.updateMatrix(); this.torso.updateMatrix(); a1.copy(R.position); a2.copy(this.last); const jump = a1.distanceToSquared(a2) > 9 * R.scale.x ** 2; this.last.copy(R.position); if (jump) for (const q of this.pt) q.init = false;
+    this.hip.updateMatrix(); this.torso.updateMatrix(); a1.copy(R.position); a2.copy(this.last); if (s.sit) for (const q of this.pt) if (q.init) q.p.add(a3.copy(a1).sub(a2)); const jump = a1.distanceToSquared(a2) > 9 * R.scale.x ** 2; this.last.copy(R.position); if (jump) for (const q of this.pt) q.init = false;
     R.updateMatrix(); const M = R.matrix, sc = R.scale.x, inv = this.inv ??= new V.Matrix4(); inv.copy(M).invert(); const HM = this.hm ??= new V.Matrix4(); HM.multiplyMatrices(this.hip.matrix, this.torso.matrix);
     const act = this.act, ak = act ? act.t / act.d : 0;
     for (let i = 0; i < 4; i++) {
